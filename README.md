@@ -81,3 +81,7 @@ varje push.
 
 Allt du lägger in — recept, vikt, veckoplan — ligger som filer i `data/` på din dator. Webbappen
 lyssnar bara på den egna datorn; telefonen når den bara i ditt eget nätverk.
+
+## Licens
+
+[MIT](LICENSE): fritt att använda, ändra och dela, så länge licenstexten följer med.
