@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+data/.cache/
+data/images/mobilbilder/
+data/images/katalog/
+dist-mobile/
+mobile/apk/
+dist-demo/

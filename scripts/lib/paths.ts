@@ -1,0 +1,28 @@
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+/** Repo root, resolved from this file's location rather than process.cwd(). */
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+
+export const DATA_DIR = join(ROOT, 'data')
+export const RECIPES_DIR = join(DATA_DIR, 'recipes')
+export const IMAGES_DIR = join(DATA_DIR, 'images')
+
+export const recipePath = (id: string) => join(RECIPES_DIR, `${id}.json`)
+
+export const PROFILE_PATH = join(DATA_DIR, 'profile.json')
+export const WEIGHT_PATH = join(DATA_DIR, 'weight.json')
+export const PLAN_PATH = join(DATA_DIR, 'plan.json')
+export const FRUKOST_PATH = join(DATA_DIR, 'frukost.json')
+export const KATALOG_DIR = join(DATA_DIR, 'katalog')
+export const RECEPTKO_PATH = join(DATA_DIR, 'receptko.json')
+/** The phone app's latest APK and its version.json, served to the phone so it can update itself. */
+export const APK_DIR = join(ROOT, 'mobile', 'apk')
+/** The phone's shop order: aisles, a default per category, exceptions per ingredient. */
+export const AISLES_PATH = join(DATA_DIR, 'gangar.json')
+/** Varor without a brand that matters (tandkräm), with an example packshot each. */
+export const GOODS_PATH = join(DATA_DIR, 'varor.json')
+/** Extra varor on the shopping list, shared by the web app and the phone. */
+export const EXTRAS_PATH = join(DATA_DIR, 'inkopslista.json')
+/** What the user's own Willys does not sell, from scripts/butik.ts. */
+export const STORE_PATH = join(DATA_DIR, 'butik.json')

@@ -1,0 +1,225 @@
+@import "tailwindcss";
+/*
+ * Tailwind scans the whole project for class names and reloads the page when a scanned
+ * file changes — so every save the app writes (plan, recipes, drafts) reloaded it.
+ * No class names live there.
+ */
+@source not "../data";
+@source not "../drafts";
+
+/*
+ * Margrethe (2026-11-01): the colours of the Swedish kitchen bowl — salvia, rosa and a
+ * deep green on cream. Colour carries meaning: salvia is "inom bandet", rosa is "över",
+ * green is what you click. One face, Bricolage Grotesque, for titles and text alike.
+ * The phone keeps the earlier look (mobile/index.css pins its own tokens).
+ */
+
+:root {
+  --paper: #fbf6e9;
+  --paper-raised: #fffdf7;
+  --paper-sunk: #f4ecd6;
+  --ink: #1f2a26;
+  --ink-soft: #55625c;
+  --ink-faint: #66726b;
+  --rule: #e8dfc4;
+  --accent: #2e5b47;
+  --accent-soft: #e6efe2;
+  --teal: #24513b;
+  --salvia: #a9c6a1;
+  --over: #84281f;
+  --over-soft: #f6d9d4;
+  --ochre: #9a6a18;
+  --ochre-soft: #fbefc6;
+}
+
+/*
+ * Dark follows the computer until the nav's switch is used; the choice is then kept in
+ * localStorage and set as data-theme on <html> before the page draws (index.html).
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131a17;
+    --paper-raised: #1b2420;
+    --paper-sunk: #0f1513;
+    --ink: #e9eee8;
+    --ink-soft: #a9b6ae;
+    --ink-faint: #85928b;
+    --rule: #2c3833;
+    --accent: #93c7a8;
+    --accent-soft: #213229;
+    --teal: #a9d1b2;
+    --salvia: #5f8a66;
+    --over: #f2a99e;
+    --over-soft: #3b2420;
+    --ochre: #e0b65a;
+    --ochre-soft: #3a3020;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #131a17;
+  --paper-raised: #1b2420;
+  --paper-sunk: #0f1513;
+  --ink: #e9eee8;
+  --ink-soft: #a9b6ae;
+  --ink-faint: #85928b;
+  --rule: #2c3833;
+  --accent: #93c7a8;
+  --accent-soft: #213229;
+  --teal: #a9d1b2;
+  --salvia: #5f8a66;
+  --over: #f2a99e;
+  --over-soft: #3b2420;
+  --ochre: #e0b65a;
+  --ochre-soft: #3a3020;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: var(--paper);
+  --color-raised: var(--paper-raised);
+  --color-sunk: var(--paper-sunk);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-teal: var(--teal);
+  --color-salvia: var(--salvia);
+  --color-over: var(--over);
+  --color-over-soft: var(--over-soft);
+  --color-ochre: var(--ochre);
+  --color-ochre-soft: var(--ochre-soft);
+}
+
+html {
+  color-scheme: light dark;
+  scroll-behavior: smooth;
+  /* Anchors land below the sticky nav, not under it. */
+  scroll-padding-top: var(--nav-h, 0px);
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Titles: tight, as Bricolage is drawn to be set at display sizes. */
+.wonk {
+  letter-spacing: -0.025em;
+}
+
+/* The bowl: a calorie figure in a shape flat on top and round below, like a Margrethe bowl. */
+.bowl {
+  border-radius: 0 0 50% 50% / 0 0 55% 55%;
+}
+
+/* Numerals must line up in a column; a jittering calorie count reads as noise. */
+.numerals {
+  font-variant-numeric: tabular-nums lining;
+  letter-spacing: -0.03em;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* The calorie slider, restyled to match rather than shipping the browser default. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--rule);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: var(--rule);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -6.5px;
+  background: var(--accent);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  background: var(--accent);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb,
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Tailwind 4's preflight gives buttons the default arrow; everything clickable here should say so. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+label:has(> input[type="checkbox"]) {
+  cursor: pointer;
+}
+
+/*
+ * Margrethe is round: every button and field gets soft corners unless a component
+ * says otherwise. :where() keeps this at zero specificity, so any rounded-* class wins.
+ */
+:where(button, select, textarea, input:not([type="range"], [type="checkbox"], [type="radio"])) {
+  border-radius: 12px;
+}

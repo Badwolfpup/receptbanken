@@ -1,0 +1,6 @@
+/*
+ * The web app's stylesheet. The demo is built with demo/ as its root, so Tailwind would
+ * only find the class names used here; the app's own are in src/.
+ */
+@import "../src/index.css";
+@source "../src";

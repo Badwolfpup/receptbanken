@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "store": "Din butik",
+  "aisles": [
+    { "id": "gronsaker", "name": "Frukt och grönt" },
+    { "id": "brod", "name": "Bröd" },
+    { "id": "mejeri", "name": "Mejeri" },
+    { "id": "kott", "name": "Kött och fisk" },
+    { "id": "frys", "name": "Frysdisken" },
+    { "id": "olja", "name": "Olja och kryddor" },
+    { "id": "konserver", "name": "Konserver" },
+    { "id": "pasta", "name": "Pasta och ris" },
+    { "id": "resten", "name": "Resten" }
+  ],
+  "byCategory": {
+    "grönsaker": "gronsaker",
+    "frukt": "gronsaker",
+    "kött": "kott",
+    "fisk": "kott",
+    "mejeri": "mejeri",
+    "ägg": "mejeri",
+    "spannmål": "resten",
+    "baljväxter": "konserver",
+    "nötter och frön": "resten",
+    "fett och olja": "olja",
+    "kryddor": "olja",
+    "skafferi": "resten",
+    "okategoriserad": "resten"
+  },
+  "byIngredient": {},
+  "byShelf": {}
+}

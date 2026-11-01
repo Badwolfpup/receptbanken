@@ -1,0 +1,909 @@
+import { z } from 'zod'
+
+/**
+ * Single source of truth for recipe data. Imported by both the React app and the
+ * Node scripts in `scripts/`, so the CLI write path and the UI write path can
+ * never disagree about what a valid recipe looks like.
+ */
+
+export const SCHEMA_VERSION = 1
+
+/** Rounding used everywhere nutrition is computed. One decimal place. */
+export const round1 = (n: number): number => Math.round(n * 10) / 10
+
+// ---------------------------------------------------------------------------
+// Nutrients
+// ---------------------------------------------------------------------------
+
+/**
+ * Macros are required — a recipe without them is useless. Micros are optional
+ * because USDA coverage is patchy, especially in the Branded dataset. `null`
+ * means "USDA had no value", which is deliberately distinct from `0`.
+ */
+export const NutrientsSchema = z.object({
+  kcal: z.number().min(0),
+  protein: z.number().min(0),
+  carbs: z.number().min(0),
+  fat: z.number().min(0),
+  fiber: z.number().min(0).nullable().default(null),
+  sugar: z.number().min(0).nullable().default(null),
+  satFat: z.number().min(0).nullable().default(null),
+  sodium: z.number().min(0).nullable().default(null),
+})
+export type Nutrients = z.infer<typeof NutrientsSchema>
+
+export const MACRO_KEYS = ['kcal', 'protein', 'carbs', 'fat'] as const
+export const OPTIONAL_NUTRIENT_KEYS = ['fiber', 'sugar', 'satFat', 'sodium'] as const
+export const NUTRIENT_KEYS = [...MACRO_KEYS, ...OPTIONAL_NUTRIENT_KEYS] as const
+export type NutrientKey = (typeof NUTRIENT_KEYS)[number]
+
+export const EMPTY_NUTRIENTS: Nutrients = {
+  kcal: 0, protein: 0, carbs: 0, fat: 0,
+  fiber: 0, sugar: 0, satFat: 0, sodium: 0,
+}
+
+// ---------------------------------------------------------------------------
+// Ingredients
+// ---------------------------------------------------------------------------
+
+/**
+ * Where the nutrition numbers came from.
+ *
+ * 'Livsmedelsverket' is the Swedish Food Agency's Livsmedelsdatabasen — the
+ * preferred source since 2026-09-10, because it describes the food actually in
+ * a Swedish shop (blandfärs 50/50, falukorv, hushållsost) rather than the
+ * nearest American stand-in. The other four are USDA FoodData Central
+ * datasets, in descending order of trustworthiness for generic ingredients;
+ * USDA is still used where Livsmedelsverket has no record (spices, some
+ * packaged goods). `null` means filled in by hand.
+ *
+ * 'Willys' is the label on the actual product, read from willys.se's shop
+ * JSON — for branded goods (sauces, sausage, bread, cheese), where a table
+ * value can be off by a factor of two. The numeric part of the product code
+ * is stored ("100008803" of "100008803_ST").
+ *
+ * The id lives in `fdcId` for every source, including Livsmedelsverket's
+ * livsmedelsnummer and the Willys product number. Renaming the field would touch every recipe on disk for
+ * no gain; the pair (fdcDataType, fdcId) is the identity. The two id spaces
+ * do not overlap in practice — Livsmedelsverket numbers run to ~7 500, USDA's
+ * start above 160 000 — but nothing relies on that.
+ *
+ * 'Blandning' (2026-11-01) is not a source but a saved ingredient computed from two
+ * others: Köttfärs, any share of nötfärs and fläskfärs (`blend` on the entry,
+ * `beefPercent` on the row; src/blend.ts). Nothing fetches it; fdcId is a number of its own.
+ */
+export const FdcDataTypeSchema = z
+  .enum(['Livsmedelsverket', 'Willys', 'Blandning', 'Foundation', 'SR Legacy', 'Survey (FNDDS)', 'Branded', 'Experimental'])
+  .nullable()
+export type FdcDataType = z.infer<typeof FdcDataTypeSchema>
+
+/** Link to the source record, for the audit trail in the UI. */
+export function sourceUrl(dataType: FdcDataType, id: number): string {
+  if (dataType === 'Blandning') return ''
+  if (dataType === 'Livsmedelsverket') return `https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetails/${id}`
+  if (dataType === 'Willys') return `https://www.willys.se/produkt/${id}_ST`
+  return `https://fdc.nal.usda.gov/food-details/${id}/nutrients`
+}
+
+/** Short label for the source, e.g. "Livsmedelsverket 2499" or "SR Legacy 173856". */
+export const sourceLabel = (dataType: FdcDataType, id: number): string =>
+  `${dataType ?? 'okänd källa'} ${id}`
+
+/** Lowercase kebab-case; also the filename stem and the URL segment. */
+export const SlugSchema = z
+  .string()
+  .min(1)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be lowercase kebab-case')
+
+export const IngredientSchema = z.object({
+  /** As written in the recipe, e.g. "yellow onion". */
+  name: z.string().min(1),
+  quantity: z.number().positive(),
+  /** "g", "ml", "tbsp", "clove", "medium" ... validated against the units table, not here. */
+  unit: z.string().min(1),
+
+  /** Everything downstream is computed from this. */
+  grams: z.number().min(0),
+  /** How `grams` was arrived at. Kept so a wrong number can be traced to its assumption. */
+  conversionNote: z.string().min(1),
+
+  /** The source record this was priced against (see FdcDataTypeSchema). Null when entered by hand. */
+  fdcId: z.number().int().positive().nullable(),
+  fdcDataType: FdcDataTypeSchema,
+  /** The source's own description of the matched food — the audit trail for a bad match. */
+  fdcDescription: z.string().nullable(),
+
+  per100g: NutrientsSchema,
+  /** per100g scaled by grams/100. Stored, not derived at render time. */
+  computed: NutrientsSchema,
+
+  /** Garnishes, "to taste" salt, optional extras — counted, but flagged. */
+  optional: z.boolean().default(false),
+
+  /**
+   * Pantry ids this ingredient can be swapped for in the UI, calories held
+   * constant — the side-dish question ("ris eller pasta?") answered at view
+   * time. The stored ingredient stays the recipe's truth; a swap is display.
+   */
+  alternatives: z.array(SlugSchema).default([]),
+
+  /**
+   * The part of the dish this row belongs to ("Gryta", "Rostade rotsaker"), shown
+   * as a heading over its rows. Display only; absent on a recipe in one part.
+   */
+  section: z.string().min(1).optional(),
+
+  /**
+   * Köttfärs (a 'Blandning' entry): the share of nötfärs, 0–100, the rest fläskfärs.
+   * per100g is the blend at that share (src/blend.ts); the recipe page has a slider.
+   */
+  beefPercent: z.number().int().min(0).max(100).optional(),
+})
+export type Ingredient = z.infer<typeof IngredientSchema>
+
+// ---------------------------------------------------------------------------
+// Images
+// ---------------------------------------------------------------------------
+
+export const ImageSchema = z.object({
+  /** Filename within data/images/. Never a remote URL — the app must work offline. */
+  file: z.string().min(1),
+  /** 'willys' is the store's own packshot, used for a branded saved ingredient. */
+  source: z.enum(['pexels', 'user', 'willys']),
+  alt: z.string().default(''),
+  /** Credit fields, populated for Pexels images; `sourceUrl` is the product page for Willys. */
+  photographer: z.string().nullable().default(null),
+  photographerUrl: z.string().url().nullable().default(null),
+  sourceUrl: z.string().url().nullable().default(null),
+})
+export type RecipeImage = z.infer<typeof ImageSchema>
+
+// ---------------------------------------------------------------------------
+// Recipe
+// ---------------------------------------------------------------------------
+
+export const IsoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD')
+
+export const RecipeSchema = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  id: SlugSchema,
+  title: z.string().min(1),
+  description: z.string().default(''),
+
+  servings: z.number().int().positive(),
+  prepMinutes: z.number().int().min(0).default(0),
+  cookMinutes: z.number().int().min(0).default(0),
+
+  tags: z.array(z.string().min(1)).default([]),
+  cuisine: z.string().nullable().default(null),
+
+  image: ImageSchema.nullable().default(null),
+
+  /**
+   * Where a recipe imported from elsewhere came from: the original (ICA, Arla…)
+   * with its own rating, and the service it was fetched through. Shown on the
+   * recipe page — ReceptAPI's free tier requires the attribution. Null for
+   * recipes Claude wrote.
+   */
+  origin: z
+    .object({
+      name: z.string().min(1),
+      url: z.string().url(),
+      /** The original page's own rating, when it has one: average and number of votes. */
+      rating: z.object({ value: z.number(), count: z.number().int() }).nullable().default(null),
+      via: z.string().nullable().default(null),
+      viaUrl: z.string().url().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
+
+  // On the array, not the recipe: a refine on RecipeSchema would hide its .shape.
+  ingredients: z
+    .array(IngredientSchema)
+    .min(1)
+    // Rows without a part come first (the dish itself), then the parts, each row in one —
+    // so a one-pot dish is its rows plus "Till servering".
+    .refine((rows) => rows.every((r, i) => r.section || !rows[i - 1]?.section), {
+      message: 'rader utan rubrik (section) måste stå före rubrikerna',
+    }),
+  steps: z.array(z.string().min(1)).min(1),
+  notes: z.string().default(''),
+
+  /**
+   * Tillbehör the recipe page offers as quick picks (korv med bröd: senap, ketchup,
+   * räksallad…): a saved ingredient and its amount per portion. Choosing one adds it as a
+   * row under "Tillbehör", saved like any other row; this is only the menu, and the
+   * rows stay the recipe's truth.
+   */
+  toppings: z
+    .array(z.object({ pantryId: SlugSchema, quantity: z.number().positive(), unit: z.string().min(1) }))
+    .default([]),
+
+  nutrition: z.object({
+    total: NutrientsSchema,
+    perServing: NutrientsSchema,
+  }),
+
+  meta: z.object({
+    createdAt: IsoDateSchema,
+    updatedAt: IsoDateSchema,
+    /** Set once you've eyeballed the numbers and believe them. */
+    verified: z.boolean().default(false),
+    /** 1–5 stars for the dish itself; null means not rated yet. */
+    rating: z.number().int().min(1).max(5).nullable().default(null),
+    /** Provenance, e.g. "claude+usda" or "sample-placeholder". */
+    source: z.string().default('claude+usda'),
+    /**
+     * Put away by the user (tired of it, did not like it): kept, but out of the
+     * recipe list, the Veckan picker and Frukost; shown under Arkivet and can be
+     * taken back.
+     */
+    archived: z.boolean().default(false),
+    archivedAt: IsoDateSchema.nullable().default(null),
+  }),
+})
+export type Recipe = z.infer<typeof RecipeSchema>
+
+// ---------------------------------------------------------------------------
+// Weight log and profile
+// ---------------------------------------------------------------------------
+
+/**
+ * The personal inputs behind the calorie target. Stored at the user's explicit
+ * choice (2026-08-28): the repo is local-only, and recomputing the target from
+ * the latest weight needs the full Mifflin-St Jeor inputs, not just the result.
+ */
+export const ProfileSchema = z.object({
+  schemaVersion: z.literal(1),
+  sex: z.enum(['man', 'kvinna']),
+  heightCm: z.number().positive(),
+  birthYear: z.number().int().min(1900),
+  /** 1.2 = sedentary. The multiplier, not a label, so the maths is auditable. */
+  activityFactor: z.number().min(1).max(2.5),
+  /** Daily deficit against maintenance; 500 targets ~0.5 kg/week. */
+  deficitKcal: z.number().min(0),
+})
+export type Profile = z.infer<typeof ProfileSchema>
+
+export const WeightEntrySchema = z.object({
+  date: IsoDateSchema,
+  kg: z.number().min(20).max(400),
+})
+export type WeightEntry = z.infer<typeof WeightEntrySchema>
+
+export const WeightLogSchema = z.object({
+  schemaVersion: z.literal(1),
+  /** One entry per date; kept sorted ascending by the server. */
+  entries: z.array(WeightEntrySchema),
+})
+export type WeightLog = z.infer<typeof WeightLogSchema>
+
+// ---------------------------------------------------------------------------
+// Dinner plan
+// ---------------------------------------------------------------------------
+
+/**
+ * One planned dinner. Purely an overview — "what am I cooking this week, and
+ * do I need a new recipe?" — so it carries no portions, leftovers or shopping.
+ * The title is stored alongside the id so the history stays readable after a
+ * recipe is renamed or deleted.
+ */
+export const PlanEntrySchema = z.object({
+  date: IsoDateSchema,
+  recipeId: SlugSchema,
+  title: z.string().min(1),
+  /** Portions eaten that day, for the shopping list; absent is one. Choosing another dish resets it. */
+  portions: z.number().int().min(1).max(20).optional(),
+  /** The saved ingredient chosen under "Till servering" (ris, pasta, potatis, tortilla); absent is as written. */
+  side: SlugSchema.optional(),
+  /**
+   * false when the day is left out of the shopping list ("Handla" unticked, or shopped for
+   * with "Klar med handlingen"); absent is ticked. Shared by the web app and the phone.
+   */
+  shop: z.literal(false).optional(),
+})
+export type PlanEntry = z.infer<typeof PlanEntrySchema>
+
+export const PlanSchema = z.object({
+  schemaVersion: z.literal(1),
+  /** One dinner per date; kept sorted ascending by the server. Past days are kept as history. */
+  entries: z.array(PlanEntrySchema),
+})
+export type Plan = z.infer<typeof PlanSchema>
+
+/**
+ * The shop order on the phone (data/gangar.json): the aisles of the user's Willys
+ * in the order walked, a default aisle per ingredient category, and the
+ * ingredients the category does not place (smör is "fett och olja" but in the
+ * dairy aisle). Anything unplaced goes to Resten (not the last aisle: Glassdisken is last).
+ */
+export const AislesSchema = z.object({
+  schemaVersion: z.literal(1),
+  store: z.string(),
+  aisles: z.array(z.object({ id: SlugSchema, name: z.string().min(1) })).min(1),
+  byCategory: z.record(z.string(), SlugSchema),
+  byIngredient: z.record(SlugSchema, SlugSchema),
+  /** A shelf product put on the list as is: its shelf's aisle, where its category would mislead. */
+  byShelf: z.record(SlugSchema, SlugSchema).default({}),
+})
+export type Aisles = z.infer<typeof AislesSchema>
+
+/**
+ * Varor without a brand that matters (data/varor.json, the user, 2026-10-30):
+ * tandkräm, toapapper. A name, the aisle, and an example packshot from Willys —
+ * any brand, it only shows what kind of thing it is.
+ */
+export const GoodsSchema = z.object({
+  schemaVersion: z.literal(1),
+  goods: z.array(
+    z.object({
+      id: SlugSchema,
+      name: z.string().min(1),
+      /** What to search Willys for when it differs from the name. */
+      query: z.string().optional(),
+      aisle: SlugSchema,
+      /** Under data/images/, set by `scripts/varor.ts bilder`. */
+      image: z.string().optional(),
+      /** The product the picture shows, for the record. */
+      example: z.string().optional(),
+    }),
+  ),
+})
+export type Goods = z.infer<typeof GoodsSchema>
+
+/**
+ * Extra varor on the shopping list (data/inkopslista.json, 2026-10-30): things no
+ * recipe asks for, added from the web app (Ingredienser, Sortiment) or the phone,
+ * synced both ways like the plan. One of four kinds by what is set: a saved
+ * ingredient (`pantryId`), a shelf product (`shelf` + its packshot), a vara
+ * without a brand (`aisle` + an example picture), or free text (none).
+ */
+export const ShoppingExtraSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  name: z.string().min(1).max(120),
+  amount: z.string().max(40).optional(),
+  pantryId: SlugSchema.optional(),
+  shelf: SlugSchema.optional(),
+  category: z.string().max(40).optional(),
+  aisle: SlugSchema.optional(),
+  /** Under data/images/. */
+  image: z.string().max(120).optional(),
+})
+export type ShoppingExtra = z.infer<typeof ShoppingExtraSchema>
+
+export const ShoppingExtrasSchema = z.object({
+  schemaVersion: z.literal(1),
+  items: z.array(ShoppingExtraSchema),
+})
+
+/**
+ * What the user's own Willys does not sell (data/butik.json, scripts/butik.ts,
+ * 2026-10-30): the shelf products and saved ingredients its web assortment lacks.
+ * Sortiment and the phone hide them unless asked. The store's web assortment, so
+ * close to its shelves but not a promise.
+ */
+export const StoreAssortmentSchema = z.object({
+  schemaVersion: z.literal(1),
+  storeId: z.string().min(1),
+  storeName: z.string().min(1),
+  checkedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** How many products were checked, carried or not. */
+  checked: z.number().int().nonnegative(),
+  notCarried: z.array(
+    z.object({
+      /** Willys code with suffix, as on the shelf. */
+      code: z.string(),
+      name: z.string(),
+      /** The shelves it is on; empty for a saved ingredient on none. */
+      shelves: z.array(SlugSchema),
+    }),
+  ),
+})
+export type StoreAssortment = z.infer<typeof StoreAssortmentSchema>
+
+// ---------------------------------------------------------------------------
+// Katalog — a curated slice of the Willys assortment
+// ---------------------------------------------------------------------------
+
+/**
+ * One product on a shelf. Unlike a saved ingredient this is a candidate, not a
+ * decision: everything on the yoghurt shelf could stand in for the yoghurt in
+ * a recipe, and choosing one promotes it to data/ingredients/.
+ *
+ * `labels` are ours, set by judgement when the shelf is curated — Willys'
+ * categories are too coarse to rely on (laktosfri turkisk yoghurt is filed under
+ * "Matlagning"). Keys are free-form per shelf, e.g. { typ: "grekisk", smak:
+ * "naturell", fett: 10, laktosfri: true }.
+ */
+export const CatalogProductSchema = z.object({
+  /** Willys code with suffix, e.g. "101122811_ST". */
+  code: z.string().min(1),
+  labels: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
+  // Filled in by `scripts/katalog.ts bygg`; absent until the product has been fetched.
+  name: z.string().optional(),
+  brand: z.string().optional(),
+  size: z.string().optional(),
+  categoryPath: z.array(z.string()).optional(),
+  /** Null when the product carries no nutrition declaration. */
+  per100g: NutrientsSchema.nullable().optional(),
+  ingredients: z.string().optional(),
+  /**
+   * Shelf price on `fetchedAt` — kronor per `unit` ("kr/st", "kr/kg") and
+   * Willys' comparison price. A snapshot, shown with its date; never used in maths.
+   */
+  price: z.object({ value: z.number(), unit: z.string(), compare: z.string() }).nullable().optional(),
+  /** The label's per-portion basis in grams, when it has one (Wasa: one slice). */
+  portionGrams: z.number().positive().nullable().optional(),
+  /**
+   * Grams per piece set by Claude when the pack does not say: for meat on the bone,
+   * the meat you get from one piece (a klubba ~80 g of ~110 g). Wins over the pack.
+   */
+  pieceGrams: z.number().positive().optional(),
+  pieceGramsNote: z.string().optional(),
+  /** File under data/images/katalog/, or null when Willys has no picture. */
+  image: z.string().nullable().optional(),
+  fetchedAt: IsoDateSchema.optional(),
+  /**
+   * The user's store, when it does not sell this product (data/butik.json). Set by the
+   * server on the shelves it hands out, never written to a shelf file.
+   */
+  elsewhere: z.string().optional(),
+})
+export type CatalogProduct = z.infer<typeof CatalogProductSchema>
+
+export const CatalogShelfSchema = z.object({
+  schemaVersion: z.literal(1),
+  id: SlugSchema,
+  name: z.string().min(1),
+  /**
+   * What belongs on this shelf and what does not, in words — so the next
+   * refresh applies the same judgement and the user can read and correct it.
+   */
+  definition: z.object({
+    include: z.array(z.string().min(1)).min(1),
+    exclude: z.array(z.string().min(1)),
+  }),
+  /** The Willys searches the shelf was collected from. */
+  queries: z.array(z.string().min(1)).min(1),
+  products: z.array(CatalogProductSchema),
+  /** Hits reviewed and turned away, with the reason — so they are not re-reviewed. */
+  rejected: z.array(z.object({ code: z.string(), name: z.string(), reason: z.string() })).default([]),
+  /** Borderline hits left for the user to decide. */
+  undecided: z.array(z.object({ code: z.string(), name: z.string(), question: z.string() })).default([]),
+  /**
+   * How a product from this shelf becomes a saved ingredient when it is picked:
+   * its units (most natural first) and category. Density comes from the table
+   * in units.ts, piece weight from the pack size (src/katalog.ts). Without this
+   * block the shelf can be browsed but nothing on it can be chosen.
+   */
+  ingredient: z
+    .object({
+      category: z.string().min(1),
+      units: z.array(z.string().min(1)).min(1),
+      defaultQuantity: z.number().positive(),
+      /** g/ml for a product whose name the density table does not know (rågflingor). */
+      density: z.number().positive().optional(),
+      densityNote: z.string().optional(),
+    })
+    .optional(),
+  /**
+   * Saved ingredients this shelf can replace in a recipe ("Byt produkt"),
+   * besides the ones that are themselves products on the shelf — e.g. the
+   * Livsmedelsverket record for raw chicken thigh on the kyckling shelf.
+   */
+  appliesTo: z.array(SlugSchema).default([]),
+  /**
+   * Shelves with the same group are offered together, a tab each named `tab`:
+   * a chicken row opens Filé and Med ben. Choosing from the other tab keeps the
+   * grams of meat and counts them in the new product's own unit.
+   */
+  group: SlugSchema.optional(),
+  tab: z.string().min(1).optional(),
+})
+export type CatalogShelf = z.infer<typeof CatalogShelfSchema>
+
+// ---------------------------------------------------------------------------
+// Receptkö — recipes found in the "Hitta recept" tab, waiting for Claude
+// ---------------------------------------------------------------------------
+
+/**
+ * A recipe the user picked in "Hitta recept". Importing needs judgement (which
+ * saved ingredient, which calorie band), so the app only queues it; Claude
+ * imports with `scripts/receptapi.ts importera <slug>` and removes the line.
+ */
+export const RecipeQueueItemSchema = z.object({
+  /** ReceptAPI slug. */
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  /** Where ReceptAPI got it (ICA, Arla, Köket…), when known. */
+  source: z.string().nullable().default(null),
+  addedAt: IsoDateSchema,
+  /** Anything the user wants said, e.g. "utan svamp". */
+  note: z.string().default(''),
+})
+export type RecipeQueueItem = z.infer<typeof RecipeQueueItemSchema>
+
+export const RecipeQueueSchema = z.object({
+  schemaVersion: z.literal(1),
+  items: z.array(RecipeQueueItemSchema),
+})
+export type RecipeQueue = z.infer<typeof RecipeQueueSchema>
+
+// ---------------------------------------------------------------------------
+// Frukost builders
+// ---------------------------------------------------------------------------
+
+/**
+ * One choice in a breakfast builder: a saved ingredient and how much of it goes
+ * on one sandwich or into one jar. The amount is a judgement ("two thin slices
+ * of cheese is ~15 g"), recorded here once; the nutrition comes live from the
+ * saved ingredient. `npm run validate` checks every id exists and every unit
+ * resolves.
+ */
+export const BreakfastItemSchema = z.object({
+  pantryId: SlugSchema,
+  quantity: z.number().positive(),
+  unit: z.string().min(1),
+  /** Shown in the UI, e.g. "två tunna hyvelskivor". */
+  note: z.string().default(''),
+})
+export type BreakfastItem = z.infer<typeof BreakfastItemSchema>
+
+/**
+ * A katalog shelf offered in a builder slot, and the amount a product picked
+ * from it gets — the same judgement as a BreakfastItem, made once per shelf.
+ * Picking one saves it as an ingredient and appends it to the slot's list.
+ */
+export const ShelfLinkSchema = z.object({
+  shelf: SlugSchema,
+  quantity: z.number().positive(),
+  unit: z.string().min(1),
+  note: z.string().default(''),
+})
+export type ShelfLink = z.infer<typeof ShelfLinkSchema>
+
+/**
+ * A preset ("Äppelpaj", "Choklad & banan"): one press sets the liquid, the
+ * flavours stirred in and the toppings, all by saved-ingredient id. Afterwards
+ * everything can be changed by hand; a preset is a starting point.
+ */
+export const BreakfastPresetSchema = z.object({
+  name: z.string().min(1),
+  /** Leave the current liquid alone when omitted. */
+  liquid: SlugSchema.optional(),
+  mixins: z.array(SlugSchema).default([]),
+  toppings: z.array(SlugSchema).default([]),
+})
+export type BreakfastPreset = z.infer<typeof BreakfastPresetSchema>
+
+/**
+ * A jar made the evening before and eaten cold: overnight oats, chiapudding.
+ * Two kinds of flavour, as the user put it: what is stirred in and left to
+ * stand overnight (`mixins`), and what goes on top in the morning (`toppings`).
+ */
+export const BreakfastJarSchema = z.object({
+  /** Always in the jar (havregryn, chiafrön); empty for a bowl or a smoothie. */
+  base: z.array(BreakfastItemSchema).default([]),
+  /** Exactly one is chosen; the first is the default. */
+  liquids: z.array(BreakfastItemSchema).min(1),
+  /** Stirred in the evening before. Any number. */
+  mixins: z.array(BreakfastItemSchema).default([]),
+  /** On top in the morning. Any number. */
+  toppings: z.array(BreakfastItemSchema),
+  presets: z.array(BreakfastPresetSchema).default([]),
+  shelves: z
+    .object({
+      liquids: z.array(ShelfLinkSchema).default([]),
+      mixins: z.array(ShelfLinkSchema).default([]),
+      toppings: z.array(ShelfLinkSchema).default([]),
+    })
+    .default({}),
+})
+export type BreakfastJar = z.infer<typeof BreakfastJarSchema>
+
+/**
+ * A porridge grain with the water it is cooked in, per the amount given — from
+ * the package's own instructions (Axa: 1 dl havregryn, 2,5 dl vatten). Null
+ * water means the package gives no amount; the tab says "följ paketet".
+ */
+export const PorridgeGrainSchema = BreakfastItemSchema.extend({
+  water: z.object({ quantity: z.number().positive(), unit: z.string().min(1) }).nullable().default(null),
+  /** How long and how, and where the amount came from. */
+  cookNote: z.string().default(''),
+})
+export type PorridgeGrain = z.infer<typeof PorridgeGrainSchema>
+
+/** Gröt: choose the grain; water and salt follow it; toppings and presets as for a jar. */
+export const PorridgeSchema = z.object({
+  grains: z.array(PorridgeGrainSchema).min(1),
+  /** Saved-ingredient id of the water (0 kcal, but it belongs in the list). */
+  water: SlugSchema,
+  /** Salt per one unit of grain (½ krm per dl). */
+  salt: BreakfastItemSchema,
+  toppings: z.array(BreakfastItemSchema),
+  presets: z.array(BreakfastPresetSchema).default([]),
+  /** Frukost recipes this builder replaces in the tab (the old havregrynsgröt recipe). */
+  hidesRecipes: z.array(SlugSchema).default([]),
+})
+export type Porridge = z.infer<typeof PorridgeSchema>
+
+/**
+ * Ägg: boiled or fried (äggröra and omelett are the same thing, cooked
+ * differently). `egg` is one egg; the count is chosen in the tab. Fat is per
+ * pan, milk per egg, fillings per portion.
+ */
+export const EggBreakfastSchema = z.object({
+  egg: BreakfastItemSchema,
+  boiled: z.object({ toppings: z.array(BreakfastItemSchema) }),
+  fried: z.object({
+    fat: BreakfastItemSchema,
+    milk: BreakfastItemSchema,
+    fillings: z.array(BreakfastItemSchema),
+  }),
+})
+export type EggBreakfast = z.infer<typeof EggBreakfastSchema>
+
+export const BreakfastConfigSchema = z.object({
+  schemaVersion: z.literal(1),
+  smorgas: z.object({
+    /** Always on the sandwich. */
+    spread: BreakfastItemSchema,
+    breads: z.array(BreakfastItemSchema).min(1),
+    /** Any number per sandwich (ost + gurka, kaviar + ägg); none means just butter. */
+    toppings: z.array(BreakfastItemSchema).min(1),
+    shelves: z
+      .object({
+        breads: z.array(ShelfLinkSchema).default([]),
+        toppings: z.array(ShelfLinkSchema).default([]),
+      })
+      .default({}),
+  }),
+  grot: PorridgeSchema,
+  overnightOats: BreakfastJarSchema,
+  chiapudding: BreakfastJarSchema,
+  /** Fil eller yoghurt i skål med topping — a jar without the night. */
+  filYoghurt: BreakfastJarSchema,
+  /** Everything in the blender: liquid and `mixins`; no toppings. */
+  smoothie: BreakfastJarSchema,
+  agg: EggBreakfastSchema,
+})
+export type BreakfastConfig = z.infer<typeof BreakfastConfigSchema>
+
+/**
+ * Mifflin-St Jeor, the same equation the 1700 figure came from. Age is by
+ * calendar year - close enough for a number that is an estimate to begin with.
+ */
+export function maintenanceKcal(profile: Profile, kg: number, onDate: string): number {
+  const age = Number(onDate.slice(0, 4)) - profile.birthYear
+  const bmr = 10 * kg + 6.25 * profile.heightCm - 5 * age + (profile.sex === 'man' ? 5 : -161)
+  return bmr * profile.activityFactor
+}
+
+/** The number the front page shows: maintenance at this weight, minus the deficit. */
+export const dailyTargetKcal = (profile: Profile, kg: number, onDate: string): number =>
+  Math.round(maintenanceKcal(profile, kg, onDate) - profile.deficitKcal)
+
+// ---------------------------------------------------------------------------
+// Nutrition maths
+// ---------------------------------------------------------------------------
+
+/**
+ * Apply `fn` to every nutrient, rounding the result. Nulls pass straight through —
+ * an unknown fibre value must not silently become 0 g of fibre.
+ */
+function mapNutrients(n: Nutrients, fn: (value: number) => number): Nutrients {
+  const opt = (value: number | null) => (value === null ? null : round1(fn(value)))
+  return {
+    kcal: round1(fn(n.kcal)),
+    protein: round1(fn(n.protein)),
+    carbs: round1(fn(n.carbs)),
+    fat: round1(fn(n.fat)),
+    fiber: opt(n.fiber),
+    sugar: opt(n.sugar),
+    satFat: opt(n.satFat),
+    sodium: opt(n.sodium),
+  }
+}
+
+/** Scale a per-100g nutrient profile to an actual gram weight. */
+export const scaleToGrams = (per100g: Nutrients, grams: number): Nutrients =>
+  mapNutrients(per100g, (value) => (value * grams) / 100)
+
+/** Divide a nutrient profile by the serving count. */
+export const perServing = (total: Nutrients, servings: number): Nutrients =>
+  mapNutrients(total, (value) => value / servings)
+
+/**
+ * Sum one nutrient across ingredients, using their *stored* `computed` values
+ * rather than re-deriving — so the total agrees with what a reader adding up the
+ * column by hand would get.
+ *
+ * Returns null if any ingredient's value is unknown. Reporting "9.4 g fibre" when
+ * one ingredient's fibre was never measured is an understatement dressed up as a
+ * measurement, and this app's whole point is that its numbers can be trusted.
+ */
+function sumKey(ingredients: readonly Ingredient[], key: NutrientKey): number | null {
+  let total = 0
+  for (const ing of ingredients) {
+    const value = ing.computed[key]
+    if (value === null) return null
+    total += value
+  }
+  return round1(total)
+}
+
+export function sumIngredients(ingredients: readonly Ingredient[]): Nutrients {
+  // Macros are non-nullable in the schema, so these sums can never come back null.
+  const required = (key: NutrientKey) => sumKey(ingredients, key) ?? 0
+  return {
+    kcal: required('kcal'),
+    protein: required('protein'),
+    carbs: required('carbs'),
+    fat: required('fat'),
+    fiber: sumKey(ingredients, 'fiber'),
+    sugar: sumKey(ingredients, 'sugar'),
+    satFat: sumKey(ingredients, 'satFat'),
+    sodium: sumKey(ingredients, 'sodium'),
+  }
+}
+
+/** Recompute a recipe's nutrition block from its ingredient list. */
+export function deriveNutrition(
+  ingredients: readonly Ingredient[],
+  servings: number,
+): Recipe['nutrition'] {
+  const total = sumIngredients(ingredients)
+  return { total, perServing: perServing(total, servings) }
+}
+
+/** Tolerance for comparing stored totals against derived ones (accumulated rounding). */
+export const NUTRITION_TOLERANCE = 0.5
+
+/**
+ * Returns the nutrient keys where a recipe's stored totals disagree with what its
+ * own ingredients add up to. Empty array means the file is internally consistent.
+ */
+export function findNutritionDrift(recipe: Recipe): string[] {
+  const derived = deriveNutrition(recipe.ingredients, recipe.servings)
+  const drift: string[] = []
+  for (const block of ['total', 'perServing'] as const) {
+    for (const key of NUTRIENT_KEYS) {
+      const stored = recipe.nutrition[block][key]
+      const expected = derived[block][key]
+      if (stored === null && expected === null) continue
+      if (stored === null || expected === null) {
+        drift.push(`${block}.${key} (stored ${stored}, expected ${expected})`)
+        continue
+      }
+      if (Math.abs(stored - expected) > NUTRITION_TOLERANCE) {
+        drift.push(`${block}.${key} (stored ${stored}, expected ${expected})`)
+      }
+    }
+  }
+  return drift
+}
+
+export const totalMinutes = (r: Recipe): number => r.prepMinutes + r.cookMinutes
+
+// ---------------------------------------------------------------------------
+// Pantry — the ingredient library
+// ---------------------------------------------------------------------------
+
+/**
+ * A USDA portion, stored verbatim so `resolveGrams` can consume it offline.
+ *
+ * This is the half people forget to cache. Nutrition alone does not let you turn
+ * "1 stor lök" into 150 g — the portion table does, and without it the pantry
+ * would still need the API for anything not weighed in grams.
+ */
+export const PortionSchema = z.object({
+  gramWeight: z.number().positive(),
+  amount: z.number().positive(),
+  modifier: z.string().nullable(),
+  measureUnitName: z.string().nullable(),
+  portionDescription: z.string().nullable(),
+})
+export type Portion = z.infer<typeof PortionSchema>
+
+/** Loose grouping for the ingredient view. Swedish, and not enforced. */
+export const INGREDIENT_CATEGORIES = [
+  'grönsaker',
+  'frukt',
+  'kött',
+  'fisk',
+  'mejeri',
+  'ägg',
+  'spannmål',
+  'baljväxter',
+  'nötter och frön',
+  'fett och olja',
+  'kryddor',
+  'skafferi',
+] as const
+
+/**
+ * One resolved ingredient, kept so the decision never has to be made twice.
+ *
+ * The expensive part of adding a recipe is not the API call — it is choosing
+ * between twenty-five USDA candidates and translating the name. That judgement is
+ * recorded here once and reused forever.
+ *
+ * Deliberately *not* a live dependency of recipes. Recipe files keep their own
+ * copy of these numbers, so refreshing an entry here can never silently change
+ * the calories of a meal cooked last month.
+ */
+export const PantryIngredientSchema = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  /** Swedish slug, ASCII, and the filename. */
+  id: SlugSchema,
+  /** Swedish display name, e.g. "Gul lök". */
+  name: z.string().min(1),
+  /** Other Swedish names worth finding it by, e.g. "lök" for "Gul lök". */
+  aliases: z.array(z.string().min(1)).default([]),
+  category: z.string().min(1),
+
+  fdcId: z.number().int().positive(),
+  fdcDataType: FdcDataTypeSchema,
+  /** The source's own wording, kept verbatim — it is the source record. */
+  fdcDescription: z.string(),
+
+  per100g: NutrientsSchema,
+  /** USDA portion table. Livsmedelsverket has none; see `pieceGrams` and `density`. */
+  portions: z.array(PortionSchema).default([]),
+
+  /**
+   * The units that make sense for *this* food, most natural first.
+   *
+   * A judgement, not a derivation. USDA will happily tell you what a cup of
+   * minced beef weighs, but nobody writes "2 dl köttfärs" — meat is grams, milk
+   * is deciliter, spices are tesked, and onions come in whole ones. Offering
+   * every unit USDA knows produces nonsense like "0,97 dl mjölk"; offering the
+   * two or three a Swedish cook would actually write produces a recipe.
+   *
+   * Empty means the judgement has not been made yet — validate flags it.
+   */
+  units: z.array(z.string().min(1)).default([]),
+  /** A sensible starting amount, in `units[0]`. 1 msk oil, 2 dl milk, 150 g meat. */
+  defaultQuantity: z.number().positive().default(100),
+
+  /**
+   * What one of these weighs, when USDA's own sizes do not match Swedish ones.
+   *
+   * American eggs are smaller: USDA's "medium" is 44 g where a Swedish M egg is
+   * about 50 g shelled — which is USDA's "large". Falling back to the medium
+   * portion would make every "2 ägg" 12 g light. Null means USDA's portion table
+   * is trusted as-is, which is the normal case.
+   */
+  pieceGrams: z.number().positive().nullable().default(null),
+  /** Where `pieceGrams` came from. Required alongside it, so it is never a bare number. */
+  pieceGramsNote: z.string().default(''),
+
+  /**
+   * Density in g/ml, for dl/msk/tsk on a food whose source has no volume
+   * portion to derive one from. Livsmedelsverket never has one, so the entries
+   * migrated from USDA carry the density the USDA portion table used to imply;
+   * `densityNote` says exactly which portion. Null means "derive or use the
+   * table in src/units.ts", which is the USDA case.
+   */
+  density: z.number().positive().nullable().default(null),
+  densityNote: z.string().default(''),
+
+  image: ImageSchema.nullable().default(null),
+  notes: z.string().default(''),
+
+  /** A 'Blandning' entry (Köttfärs): the two saved ingredients it is made of. per100g is the 50/50 blend. */
+  blend: z.object({ beef: SlugSchema, pork: SlugSchema }).optional(),
+
+  /**
+   * When the USDA figures were last pulled. USDA re-analyses Foundation foods
+   * roughly twice a year, so these are stable rather than immutable — this is
+   * what makes a deliberate refresh possible.
+   */
+  resolvedAt: IsoDateSchema,
+})
+export type PantryIngredient = z.infer<typeof PantryIngredientSchema>
+
+/** kcal per 100 g — the headline number in the ingredient grid. */
+export const kcalPer100g = (ingredient: PantryIngredient): number => ingredient.per100g.kcal

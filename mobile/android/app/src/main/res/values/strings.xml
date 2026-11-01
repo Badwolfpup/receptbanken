@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Receptbanken</string>
+    <string name="title_activity_main">Receptbanken</string>
+    <string name="package_name">local.receptbanken.app</string>
+    <string name="custom_url_scheme">local.receptbanken.app</string>
+</resources>

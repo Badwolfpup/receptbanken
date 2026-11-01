@@ -1,0 +1,104 @@
+/*
+ * The web app's look (src/index.css) with its fonts bundled: in the shop there is
+ * no network to fetch them from Google, so they come from @fontsource instead.
+ */
+@import "@fontsource-variable/fraunces/full.css";
+@import "@fontsource-variable/familjen-grotesk/index.css";
+@import "../src/index.css";
+
+@theme inline {
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "Familjen Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * The phone keeps the look it had before the web app moved to Margrethe (2026-11-01, the user:
+ * "den ser redan bra ut"), so the earlier tokens are pinned here over the web app's.
+ */
+:root {
+  --paper: #f5f1e8;
+  --paper-raised: #fffdf7;
+  --paper-sunk: #ede6d6;
+  --ink: #1c1815;
+  --ink-soft: #6d6456;
+  --ink-faint: #9a9184;
+  --rule: #ddd4c4;
+  --accent: #c4452a;
+  --accent-soft: #f6e5de;
+  --teal: #1f4a45;
+  --salvia: #1f4a45;
+  --over: #c4452a;
+  --over-soft: #f6e5de;
+  --ochre: #b8862c;
+  --ochre-soft: #f6ecd6;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Same selector as the web app's dark block, so this one, coming later, wins. */
+  :root:not([data-theme="light"]) {
+    --paper: #15130f;
+    --paper-raised: #1e1a15;
+    --paper-sunk: #100e0b;
+    --ink: #ede7db;
+    --ink-soft: #9d9486;
+    --ink-faint: #6f6759;
+    --rule: #332e25;
+    --accent: #e86640;
+    --accent-soft: #2b1a13;
+    --teal: #7bbab0;
+    --salvia: #7bbab0;
+    --over: #e86640;
+    --over-soft: #2b1a13;
+    --ochre: #d9a949;
+    --ochre-soft: #2e2617;
+  }
+}
+
+/* Paper grain, as the web app had it. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  body::after {
+    opacity: 0.055;
+  }
+}
+
+.wonk {
+  letter-spacing: normal;
+  font-variation-settings: "SOFT" 30, "WONK" 1, "opsz" 80;
+}
+
+body {
+  font-family: "Familjen Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The phone draws under the status and navigation bars. */
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+}
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
+}
+
+/* Chips scroll sideways without a bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The web app rounds every button and field by default; the phone keeps them as they were. */
+:where(button, select, textarea, input:not([type="range"], [type="checkbox"], [type="radio"])) {
+  border-radius: 0;
+}

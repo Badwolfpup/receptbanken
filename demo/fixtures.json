@@ -1,0 +1,5092 @@
+{
+ "note": "Påhittad demodata (scripts/demo-data.ts). Siffror från Livsmedelsverket och USDA, recept och produkter påhittade.",
+ "profile": {
+  "schemaVersion": 1,
+  "sex": "man",
+  "heightCm": 178,
+  "birthYear": 1985,
+  "activityFactor": 1.3,
+  "deficitKcal": 500
+ },
+ "ingredients": [
+  {
+   "schemaVersion": 1,
+   "id": "banan",
+   "name": "Banan",
+   "aliases": [],
+   "category": "frukt",
+   "fdcId": 553,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Banan",
+   "per100g": {
+    "kcal": 95,
+    "protein": 1.1,
+    "carbs": 21.3,
+    "fat": 0.1,
+    "fiber": 1.4,
+    "sugar": 18.1,
+    "satFat": 0,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 118,
+   "pieceGramsNote": "från USDA SR Legacy 173944: 1 st = 118 g (antaget medelstor: USDA foodPortion \"medium (7\" to 7-7/8\" long)\" = 118 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/banan.svg",
+    "source": "user",
+    "alt": "Banan",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "blabar",
+   "name": "Blåbär",
+   "aliases": [],
+   "category": "frukt",
+   "fdcId": 555,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Blåbär",
+   "per100g": {
+    "kcal": 53,
+    "protein": 0.7,
+    "carbs": 9.1,
+    "fat": 0.8,
+    "fiber": 3.1,
+    "sugar": 6.4,
+    "satFat": 0,
+    "sodium": 3
+   },
+   "portions": [],
+   "units": [
+    "dl",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.6,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/blabar.svg",
+    "source": "user",
+    "alt": "Blåbär",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "broccoli",
+   "name": "Broccoli",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 325,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Broccoli",
+   "per100g": {
+    "kcal": 36,
+    "protein": 2.9,
+    "carbs": 3.5,
+    "fat": 0.6,
+    "fiber": 2.6,
+    "sugar": 2.2,
+    "satFat": 0.2,
+    "sodium": 18
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 300,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/broccoli.svg",
+    "source": "user",
+    "alt": "Broccoli",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "champinjoner",
+   "name": "Champinjoner",
+   "aliases": [
+    "svamp"
+   ],
+   "category": "grönsaker",
+   "fdcId": 333,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Champinjon",
+   "per100g": {
+    "kcal": 27,
+    "protein": 2.4,
+    "carbs": 2.7,
+    "fat": 0.2,
+    "fiber": 2.4,
+    "sugar": 0.1,
+    "satFat": 0,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 200,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/champinjoner.svg",
+    "source": "user",
+    "alt": "Champinjoner",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "chiafron",
+   "name": "Chiafrön",
+   "aliases": [],
+   "category": "nötter och frön",
+   "fdcId": 6157,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Chiafrö",
+   "per100g": {
+    "kcal": 448,
+    "protein": 19.4,
+    "carbs": 0,
+    "fat": 33.9,
+    "fiber": 36.3,
+    "sugar": 0.8,
+    "satFat": 2.8,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "msk",
+    "g"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.65,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/chiafron.svg",
+    "source": "user",
+    "alt": "Chiafrön",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "currypulver",
+   "name": "Currypulver",
+   "aliases": [
+    "curry"
+   ],
+   "category": "kryddor",
+   "fdcId": 170924,
+   "fdcDataType": "SR Legacy",
+   "fdcDescription": "Spices, curry powder",
+   "per100g": {
+    "kcal": 325,
+    "protein": 14.29,
+    "carbs": 55.83,
+    "fat": 14.01,
+    "fiber": 53.2,
+    "sugar": 2.76,
+    "satFat": 1.65,
+    "sodium": 52
+   },
+   "portions": [
+    {
+     "gramWeight": 2,
+     "amount": 1,
+     "modifier": "tsp",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 6.3,
+     "amount": 1,
+     "modifier": "tbsp",
+     "measureUnitName": null,
+     "portionDescription": null
+    }
+   ],
+   "units": [
+    "msk",
+    "tsk",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/currypulver.svg",
+    "source": "user",
+    "alt": "Currypulver",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "dill",
+   "name": "Dill",
+   "aliases": [],
+   "category": "kryddor",
+   "fdcId": 377,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Dill färsk",
+   "per100g": {
+    "kcal": 58,
+    "protein": 3.7,
+    "carbs": 7.4,
+    "fat": 0.8,
+    "fiber": 2.8,
+    "sugar": 0.8,
+    "satFat": 0.1,
+    "sodium": 26
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 10,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/dill.svg",
+    "source": "user",
+    "alt": "Dill",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "filmjolk",
+   "name": "Filmjölk 3%",
+   "aliases": [],
+   "category": "mejeri",
+   "fdcId": 114,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Filmjölk fett 3% berikad",
+   "per100g": {
+    "kcal": 57,
+    "protein": 3.3,
+    "carbs": 4.6,
+    "fat": 2.8,
+    "fiber": 0,
+    "sugar": 3.8,
+    "satFat": 1.8,
+    "sodium": 39
+   },
+   "portions": [],
+   "units": [
+    "dl"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.03,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/filmjolk.svg",
+    "source": "user",
+    "alt": "Filmjölk 3%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "flaskfars",
+   "name": "Fläskfärs 20%",
+   "aliases": [
+    "fläskfärs"
+   ],
+   "category": "kött",
+   "fdcId": 980,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Gris färs rå fett 20%",
+   "per100g": {
+    "kcal": 242,
+    "protein": 16,
+    "carbs": 0,
+    "fat": 20,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 8.6,
+    "sodium": 57
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 150,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/flaskfars.svg",
+    "source": "user",
+    "alt": "Fläskfärs 20%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "flaskkarre",
+   "name": "Fläskkarré",
+   "aliases": [
+    "karré"
+   ],
+   "category": "kött",
+   "fdcId": 978,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Gris fläskkarré rå",
+   "per100g": {
+    "kcal": 171,
+    "protein": 17.8,
+    "carbs": 0,
+    "fat": 11.2,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 4.8,
+    "sodium": 57
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 500,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/flaskkarre.svg",
+    "source": "user",
+    "alt": "Fläskkarré",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "graddfil",
+   "name": "Gräddfil 12%",
+   "aliases": [],
+   "category": "mejeri",
+   "fdcId": 1713,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Gräddfil fett 12%",
+   "per100g": {
+    "kcal": 128,
+    "protein": 2.5,
+    "carbs": 4,
+    "fat": 11.5,
+    "fiber": 0,
+    "sugar": 3.3,
+    "satFat": 7.7,
+    "sodium": 38
+   },
+   "portions": [],
+   "units": [
+    "dl",
+    "msk"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/graddfil.svg",
+    "source": "user",
+    "alt": "Gräddfil 12%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "gul-lok",
+   "name": "Gul lök",
+   "aliases": [
+    "lök"
+   ],
+   "category": "grönsaker",
+   "fdcId": 344,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Lök gul",
+   "per100g": {
+    "kcal": 39,
+    "protein": 1.2,
+    "carbs": 7.3,
+    "fat": 0.1,
+    "fiber": 1.9,
+    "sugar": 4.5,
+    "satFat": 0,
+    "sodium": 3
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 110,
+   "pieceGramsNote": "från USDA SR Legacy 170000: 1 st = 110 g (antaget medelstor: USDA foodPortion \"medium (2-1/2\" dia)\" = 110 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/gul-lok.svg",
+    "source": "user",
+    "alt": "Gul lök",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "gurka",
+   "name": "Gurka",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 339,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Gurka",
+   "per100g": {
+    "kcal": 13,
+    "protein": 0.8,
+    "carbs": 2.3,
+    "fat": 0.1,
+    "fiber": 0,
+    "sugar": 1.7,
+    "satFat": 0,
+    "sodium": 3
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 100,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/gurka.svg",
+    "source": "user",
+    "alt": "Gurka",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "havregryn",
+   "name": "Havregryn",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 702,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Havregryn fullkorn",
+   "per100g": {
+    "kcal": 375,
+    "protein": 9.5,
+    "carbs": 64.1,
+    "fat": 7,
+    "fiber": 7.5,
+    "sugar": 1,
+    "satFat": 1.1,
+    "sodium": 1
+   },
+   "portions": [],
+   "units": [
+    "dl"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.4,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/havregryn.svg",
+    "source": "user",
+    "alt": "Havregryn",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "honung",
+   "name": "Honung",
+   "aliases": [],
+   "category": "skafferi",
+   "fdcId": 1896,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Honung",
+   "per100g": {
+    "kcal": 332,
+    "protein": 0.3,
+    "carbs": 81.5,
+    "fat": 0,
+    "fiber": 0,
+    "sugar": 74.7,
+    "satFat": 0,
+    "sodium": 5
+   },
+   "portions": [],
+   "units": [
+    "tsk",
+    "msk"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.4,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/honung.svg",
+    "source": "user",
+    "alt": "Honung",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "hardost",
+   "name": "Hårdost 26%",
+   "aliases": [
+    "ost"
+   ],
+   "category": "mejeri",
+   "fdcId": 79,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Ost hårdost fett 26%",
+   "per100g": {
+    "kcal": 337,
+    "protein": 24.9,
+    "carbs": 1.4,
+    "fat": 26,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 17,
+    "sodium": 390
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 15,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/hardost.svg",
+    "source": "user",
+    "alt": "Hårdost 26%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "kanel",
+   "name": "Kanel",
+   "aliases": [],
+   "category": "kryddor",
+   "fdcId": 2306,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Kanel",
+   "per100g": {
+    "kcal": 255,
+    "protein": 3.6,
+    "carbs": 26.5,
+    "fat": 3.5,
+    "fiber": 53.1,
+    "sugar": 2.2,
+    "satFat": 1.5,
+    "sodium": 23
+   },
+   "portions": [],
+   "units": [
+    "tsk",
+    "krm",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.527,
+   "densityNote": "täthet härledd ur USDA SR Legacy 171320, USDA foodPortion \"tbsp\" = 7,8 g per 1",
+   "image": {
+    "file": "ingredienser/kanel.svg",
+    "source": "user",
+    "alt": "Kanel",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "knackebrod",
+   "name": "Knäckebröd",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 171,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Hårt bröd fullkorn råg fibrer ca 14% typ rutknäcke",
+   "per100g": {
+    "kcal": 356,
+    "protein": 10,
+    "carbs": 65.3,
+    "fat": 2.6,
+    "fiber": 14.2,
+    "sugar": 1.2,
+    "satFat": 0.4,
+    "sodium": 500
+   },
+   "portions": [],
+   "units": [
+    "st"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 12,
+   "pieceGramsNote": "uppskattning för demon",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/knackebrod.svg",
+    "source": "user",
+    "alt": "Knäckebröd",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "kokosmjolk",
+   "name": "Kokosmjölk, lätt",
+   "aliases": [],
+   "category": "skafferi",
+   "fdcId": 1566,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Kokosmjölk fett ca 6%",
+   "per100g": {
+    "kcal": 80,
+    "protein": 0.6,
+    "carbs": 3,
+    "fat": 7.1,
+    "fiber": 1.3,
+    "sugar": 0.8,
+    "satFat": 6.2,
+    "sodium": 34
+   },
+   "portions": [],
+   "units": [
+    "dl"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/kokosmjolk.svg",
+    "source": "user",
+    "alt": "Kokosmjölk, lätt",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "krossade-tomater",
+   "name": "Krossade tomater",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 407,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Tomat hel konserv. m. lag",
+   "per100g": {
+    "kcal": 25,
+    "protein": 1.1,
+    "carbs": 4.4,
+    "fat": 0.1,
+    "fiber": 0.8,
+    "sugar": 3.8,
+    "satFat": 0,
+    "sodium": 5
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 400,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/krossade-tomater.svg",
+    "source": "user",
+    "alt": "Krossade tomater",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "kycklingfile",
+   "name": "Kycklingfilé",
+   "aliases": [
+    "kyckling"
+   ],
+   "category": "kött",
+   "fdcId": 1173,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Kyckling bröstfilé rå u. skinn",
+   "per100g": {
+    "kcal": 104,
+    "protein": 23.1,
+    "carbs": 0,
+    "fat": 1.2,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 0.4,
+    "sodium": 65
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 150,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/kycklingfile.svg",
+    "source": "user",
+    "alt": "Kycklingfilé",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "kottfars",
+   "name": "Köttfärs",
+   "aliases": [
+    "blandfärs",
+    "färs"
+   ],
+   "category": "kött",
+   "fdcId": 1,
+   "fdcDataType": "Blandning",
+   "fdcDescription": "Blandning av Nöt färs rå fett 10% och Gris färs rå fett 20%, i valfri andel",
+   "per100g": {
+    "kcal": 212,
+    "protein": 18.05,
+    "carbs": 0,
+    "fat": 15.65,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 6.8,
+    "sodium": 71.5
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 400,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/kottfars.svg",
+    "source": "user",
+    "alt": "Köttfärs",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "blend": {
+    "beef": "notfars",
+    "pork": "flaskfars"
+   },
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "lax",
+   "name": "Laxfilé",
+   "aliases": [],
+   "category": "fisk",
+   "fdcId": 1255,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Lax odlad Norge fjordlax rå",
+   "per100g": {
+    "kcal": 210,
+    "protein": 20.2,
+    "carbs": 0.7,
+    "fat": 14.1,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 1.9,
+    "sodium": 37
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 125,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/lax.svg",
+    "source": "user",
+    "alt": "Laxfilé",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "lingonsylt",
+   "name": "Lingonsylt",
+   "aliases": [],
+   "category": "skafferi",
+   "fdcId": 1798,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Lingonsylt",
+   "per100g": {
+    "kcal": 148,
+    "protein": 0.2,
+    "carbs": 35.3,
+    "fat": 0.2,
+    "fiber": 1,
+    "sugar": 30.8,
+    "satFat": 0,
+    "sodium": 12
+   },
+   "portions": [],
+   "units": [
+    "msk",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.3,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/lingonsylt.svg",
+    "source": "user",
+    "alt": "Lingonsylt",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "matlagningsgradde",
+   "name": "Matlagningsgrädde 15%",
+   "aliases": [],
+   "category": "mejeri",
+   "fdcId": 1717,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Matlagningsgrädde fett 15%",
+   "per100g": {
+    "kcal": 162,
+    "protein": 3,
+    "carbs": 4.2,
+    "fat": 15,
+    "fiber": 0,
+    "sugar": 4.2,
+    "satFat": 9.6,
+    "sodium": 35
+   },
+   "portions": [],
+   "units": [
+    "dl"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/matlagningsgradde.svg",
+    "source": "user",
+    "alt": "Matlagningsgrädde 15%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "mjolk",
+   "name": "Mjölk 3%",
+   "aliases": [],
+   "category": "mejeri",
+   "fdcId": 123,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Mjölk fett 3% berikad",
+   "per100g": {
+    "kcal": 60,
+    "protein": 3.6,
+    "carbs": 4.6,
+    "fat": 3,
+    "fiber": 0,
+    "sugar": 4.6,
+    "satFat": 1.9,
+    "sodium": 34
+   },
+   "portions": [],
+   "units": [
+    "dl"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.03,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/mjolk.svg",
+    "source": "user",
+    "alt": "Mjölk 3%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "morot",
+   "name": "Morot",
+   "aliases": [
+    "morötter"
+   ],
+   "category": "grönsaker",
+   "fdcId": 289,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Morot",
+   "per100g": {
+    "kcal": 36,
+    "protein": 0.7,
+    "carbs": 6.6,
+    "fat": 0.2,
+    "fiber": 2.4,
+    "sugar": 6.2,
+    "satFat": 0,
+    "sodium": 31
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": 61,
+   "pieceGramsNote": "från USDA SR Legacy 170393: 1 st = 61 g (antaget medelstor: USDA foodPortion \"medium\" = 61 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/morot.svg",
+    "source": "user",
+    "alt": "Morot",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "notfars",
+   "name": "Nötfärs 10%",
+   "aliases": [
+    "nötfärs"
+   ],
+   "category": "kött",
+   "fdcId": 951,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Nöt färs rå fett 10%",
+   "per100g": {
+    "kcal": 182,
+    "protein": 20.1,
+    "carbs": 0,
+    "fat": 11.3,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 5,
+    "sodium": 86
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 150,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/notfars.svg",
+    "source": "user",
+    "alt": "Nötfärs 10%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "palsternacka",
+   "name": "Palsternacka",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 290,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Palsternacka",
+   "per100g": {
+    "kcal": 71,
+    "protein": 1.7,
+    "carbs": 12.6,
+    "fat": 0.6,
+    "fiber": 3.8,
+    "sugar": 6,
+    "satFat": 0.1,
+    "sodium": 3
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 150,
+   "pieceGramsNote": "Medelstor palsternacka ≈ 150 g. Uppskattning.",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/palsternacka.svg",
+    "source": "user",
+    "alt": "Palsternacka",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "pasta",
+   "name": "Pasta, torkad",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 845,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Pasta okokt",
+   "per100g": {
+    "kcal": 358,
+    "protein": 11.9,
+    "carbs": 71.5,
+    "fat": 1.3,
+    "fiber": 4,
+    "sugar": 0.5,
+    "satFat": 0.1,
+    "sodium": 2
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 80,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/pasta.svg",
+    "source": "user",
+    "alt": "Pasta, torkad",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "persilja",
+   "name": "Persilja",
+   "aliases": [],
+   "category": "kryddor",
+   "fdcId": 352,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Persilja blad",
+   "per100g": {
+    "kcal": 78,
+    "protein": 5.6,
+    "carbs": 9.4,
+    "fat": 1.1,
+    "fiber": 3.9,
+    "sugar": 0.7,
+    "satFat": 0.3,
+    "sodium": 53
+   },
+   "portions": [],
+   "units": [
+    "msk",
+    "g"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.27,
+   "densityNote": "Finhackad färsk persilja, löst packad: 1 msk ≈ 4 g (uppskattning).",
+   "image": {
+    "file": "ingredienser/persilja.svg",
+    "source": "user",
+    "alt": "Persilja",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "potatis",
+   "name": "Potatis",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 4457,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Potatis rå",
+   "per100g": {
+    "kcal": 79,
+    "protein": 1.7,
+    "carbs": 16.4,
+    "fat": 0.1,
+    "fiber": 2.1,
+    "sugar": 0.8,
+    "satFat": 0,
+    "sodium": 3
+   },
+   "portions": [],
+   "units": [
+    "g",
+    "st"
+   ],
+   "defaultQuantity": 300,
+   "pieceGrams": 100,
+   "pieceGramsNote": "uppskattning för demon",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/potatis.svg",
+    "source": "user",
+    "alt": "Potatis",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "rapsolja",
+   "name": "Rapsolja",
+   "aliases": [
+    "olja"
+   ],
+   "category": "fett och olja",
+   "fdcId": 2189,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Rapsolja",
+   "per100g": {
+    "kcal": 884,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 7.1,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "msk",
+    "tsk"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.92,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/rapsolja.svg",
+    "source": "user",
+    "alt": "Rapsolja",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "ris",
+   "name": "Ris, långkornigt",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 2481,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Ris långkornigt okokt",
+   "per100g": {
+    "kcal": 352,
+    "protein": 7.8,
+    "carbs": 76.9,
+    "fat": 0.7,
+    "fiber": 1,
+    "sugar": 0.1,
+    "satFat": 0.1,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "dl",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.85,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/ris.svg",
+    "source": "user",
+    "alt": "Ris, långkornigt",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "brod",
+   "name": "Rågsiktsbröd",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 209,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Bröd rågsikt fibrer ca 4%",
+   "per100g": {
+    "kcal": 266,
+    "protein": 7.1,
+    "carbs": 51.4,
+    "fat": 2.3,
+    "fiber": 3.8,
+    "sugar": 8,
+    "satFat": 0.4,
+    "sodium": 310
+   },
+   "portions": [],
+   "units": [
+    "skiva",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 30,
+   "pieceGramsNote": "uppskattning för demon",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/brod.svg",
+    "source": "user",
+    "alt": "Rågsiktsbröd",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "rod-paprika",
+   "name": "Röd paprika",
+   "aliases": [
+    "paprika"
+   ],
+   "category": "grönsaker",
+   "fdcId": 351,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Paprika röd",
+   "per100g": {
+    "kcal": 22,
+    "protein": 0.5,
+    "carbs": 4.1,
+    "fat": 0.2,
+    "fiber": 0.9,
+    "sugar": 4.9,
+    "satFat": 0,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 119,
+   "pieceGramsNote": "från USDA SR Legacy 170108: 1 st = 119 g (antaget medelstor: USDA foodPortion \"medium (approx 2-3/4\" long, 2-1/2 dia.)\" = 119 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/rod-paprika.svg",
+    "source": "user",
+    "alt": "Röd paprika",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "rodbeta",
+   "name": "Rödbeta",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 294,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Rödbeta",
+   "per100g": {
+    "kcal": 51,
+    "protein": 1.2,
+    "carbs": 9.8,
+    "fat": 0.1,
+    "fiber": 2.6,
+    "sugar": 9.4,
+    "satFat": 0,
+    "sodium": 20
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 120,
+   "pieceGramsNote": "Medelstor rödbeta ≈ 120 g. Uppskattning.",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/rodbeta.svg",
+    "source": "user",
+    "alt": "Rödbeta",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "skinka",
+   "name": "Rökt skinka",
+   "aliases": [
+    "pålägg"
+   ],
+   "category": "kött",
+   "fdcId": 1009,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Gris skinka rökt fett 6%",
+   "per100g": {
+    "kcal": 138,
+    "protein": 21,
+    "carbs": 0,
+    "fat": 6,
+    "fiber": 0,
+    "sugar": 0.8,
+    "satFat": 2.6,
+    "sodium": 1440
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 15,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/skinka.svg",
+    "source": "user",
+    "alt": "Rökt skinka",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "salt",
+   "name": "Salt",
+   "aliases": [],
+   "category": "kryddor",
+   "fdcId": 1975,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Salt m. jod",
+   "per100g": {
+    "kcal": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 0,
+    "sodium": 39600
+   },
+   "portions": [],
+   "units": [
+    "tsk",
+    "krm",
+    "msk",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.234,
+   "densityNote": "täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1",
+   "image": {
+    "file": "ingredienser/salt.svg",
+    "source": "user",
+    "alt": "Salt",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "smor",
+   "name": "Smör",
+   "aliases": [],
+   "category": "fett och olja",
+   "fdcId": 29,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Smör fett 80%",
+   "per100g": {
+    "kcal": 766,
+    "protein": 0.6,
+    "carbs": 0,
+    "fat": 86.3,
+    "fiber": 0,
+    "sugar": 0.2,
+    "satFat": 58.8,
+    "sodium": 480
+   },
+   "portions": [],
+   "units": [
+    "g",
+    "msk"
+   ],
+   "defaultQuantity": 10,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.93,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/smor.svg",
+    "source": "user",
+    "alt": "Smör",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "spenat",
+   "name": "Spenat",
+   "aliases": [
+    "babyspenat"
+   ],
+   "category": "grönsaker",
+   "fdcId": 4941,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Spenat färsk",
+   "per100g": {
+    "kcal": 24,
+    "protein": 3.3,
+    "carbs": 0.8,
+    "fat": 0.4,
+    "fiber": 2.1,
+    "sugar": 0.3,
+    "satFat": 0.1,
+    "sodium": 100
+   },
+   "portions": [],
+   "units": [
+    "g"
+   ],
+   "defaultQuantity": 100,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/spenat.svg",
+    "source": "user",
+    "alt": "Spenat",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "svartpeppar",
+   "name": "Svartpeppar",
+   "aliases": [
+    "peppar"
+   ],
+   "category": "kryddor",
+   "fdcId": 170931,
+   "fdcDataType": "SR Legacy",
+   "fdcDescription": "Spices, pepper, black",
+   "per100g": {
+    "kcal": 251,
+    "protein": 10.39,
+    "carbs": 63.95,
+    "fat": 3.26,
+    "fiber": 25.3,
+    "sugar": 0.64,
+    "satFat": 1.39,
+    "sodium": 20
+   },
+   "portions": [
+    {
+     "gramWeight": 6.9,
+     "amount": 1,
+     "modifier": "tbsp, ground",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 0.1,
+     "amount": 1,
+     "modifier": "dash",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 2.3,
+     "amount": 1,
+     "modifier": "tsp, ground",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 2.9,
+     "amount": 1,
+     "modifier": "tsp, whole",
+     "measureUnitName": null,
+     "portionDescription": null
+    }
+   ],
+   "units": [
+    "krm",
+    "tsk",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/svartpeppar.svg",
+    "source": "user",
+    "alt": "Svartpeppar",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "timjan-torkad",
+   "name": "Timjan, torkad",
+   "aliases": [],
+   "category": "kryddor",
+   "fdcId": 170938,
+   "fdcDataType": "SR Legacy",
+   "fdcDescription": "Spices, thyme, dried",
+   "per100g": {
+    "kcal": 276,
+    "protein": 9.11,
+    "carbs": 63.94,
+    "fat": 7.43,
+    "fiber": 37,
+    "sugar": 1.71,
+    "satFat": 2.73,
+    "sodium": 55
+   },
+   "portions": [
+    {
+     "gramWeight": 1,
+     "amount": 1,
+     "modifier": "tsp, leaves",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 4.3,
+     "amount": 1,
+     "modifier": "tbsp, ground",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 2.7,
+     "amount": 1,
+     "modifier": "tbsp, leaves",
+     "measureUnitName": null,
+     "portionDescription": null
+    },
+    {
+     "gramWeight": 1.4,
+     "amount": 1,
+     "modifier": "tsp, ground",
+     "measureUnitName": null,
+     "portionDescription": null
+    }
+   ],
+   "units": [
+    "tsk",
+    "krm"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/timjan-torkad.svg",
+    "source": "user",
+    "alt": "Timjan, torkad",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "tomat",
+   "name": "Tomat",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 364,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Tomat",
+   "per100g": {
+    "kcal": 18,
+    "protein": 0.8,
+    "carbs": 2.6,
+    "fat": 0.1,
+    "fiber": 1.3,
+    "sugar": 2.8,
+    "satFat": 0,
+    "sodium": 2
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 123,
+   "pieceGramsNote": "från USDA SR Legacy 170457: 1 st = 123 g (antaget medelstor: USDA foodPortion \"medium whole (2-3/5\" dia)\" = 123 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/tomat.svg",
+    "source": "user",
+    "alt": "Tomat",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "tomatpure",
+   "name": "Tomatpuré",
+   "aliases": [],
+   "category": "skafferi",
+   "fdcId": 410,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Tomatpuré konc. konserv.",
+   "per100g": {
+    "kcal": 84,
+    "protein": 4.4,
+    "carbs": 13.5,
+    "fat": 0.2,
+    "fiber": 4.7,
+    "sugar": 12.9,
+    "satFat": 0,
+    "sodium": 49
+   },
+   "portions": [],
+   "units": [
+    "msk",
+    "g"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.1,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/tomatpure.svg",
+    "source": "user",
+    "alt": "Tomatpuré",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "tortilla",
+   "name": "Tortillabröd",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 5974,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Bröd vitt vetetortilla",
+   "per100g": {
+    "kcal": 306,
+    "protein": 8.4,
+    "carbs": 55.5,
+    "fat": 4.8,
+    "fiber": 1.8,
+    "sugar": 1.9,
+    "satFat": 1.4,
+    "sodium": 720
+   },
+   "portions": [],
+   "units": [
+    "st"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": 40,
+   "pieceGramsNote": "uppskattning för demon",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/tortilla.svg",
+    "source": "user",
+    "alt": "Tortillabröd",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "vatten",
+   "name": "Vatten",
+   "aliases": [],
+   "category": "skafferi",
+   "fdcId": 1953,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Vatten kranvatten",
+   "per100g": {
+    "kcal": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "fiber": 0,
+    "sugar": 0,
+    "satFat": 0,
+    "sodium": 2
+   },
+   "portions": [],
+   "units": [
+    "dl",
+    "msk",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.001,
+   "densityNote": "täthet härledd ur USDA SR Legacy 173647, USDA foodPortion \"fl oz\" = 29,6 g per 1",
+   "image": {
+    "file": "ingredienser/vatten.svg",
+    "source": "user",
+    "alt": "Vatten",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "vetemjol",
+   "name": "Vetemjöl",
+   "aliases": [],
+   "category": "spannmål",
+   "fdcId": 1941,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Vetemjöl",
+   "per100g": {
+    "kcal": 352,
+    "protein": 8.5,
+    "carbs": 72.4,
+    "fat": 1.9,
+    "fiber": 3.6,
+    "sugar": 1.6,
+    "satFat": 0.3,
+    "sodium": 1
+   },
+   "portions": [],
+   "units": [
+    "dl",
+    "msk"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 0.6,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/vetemjol.svg",
+    "source": "user",
+    "alt": "Vetemjöl",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "vitlok",
+   "name": "Vitlök",
+   "aliases": [],
+   "category": "grönsaker",
+   "fdcId": 371,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Vitlök",
+   "per100g": {
+    "kcal": 128,
+    "protein": 6.8,
+    "carbs": 21.9,
+    "fat": 0.2,
+    "fiber": 5.3,
+    "sugar": 5.4,
+    "satFat": 0,
+    "sodium": 10
+   },
+   "portions": [],
+   "units": [
+    "klyfta",
+    "g"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": 3,
+   "pieceGramsNote": "från USDA SR Legacy 169230: 1 klyfta = 3 g (USDA foodPortion \"clove\" = 3 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/vitlok.svg",
+    "source": "user",
+    "alt": "Vitlök",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "yoghurt",
+   "name": "Yoghurt naturell 3%",
+   "aliases": [],
+   "category": "mejeri",
+   "fdcId": 124,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Yoghurt naturell fett 3% berikad",
+   "per100g": {
+    "kcal": 56,
+    "protein": 3.4,
+    "carbs": 4.5,
+    "fat": 2.7,
+    "fiber": 0,
+    "sugar": 2.9,
+    "satFat": 1.8,
+    "sodium": 38
+   },
+   "portions": [],
+   "units": [
+    "dl"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": null,
+   "pieceGramsNote": "",
+   "density": 1.03,
+   "densityNote": "uppskattning för demon",
+   "image": {
+    "file": "ingredienser/yoghurt.svg",
+    "source": "user",
+    "alt": "Yoghurt naturell 3%",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "agg",
+   "name": "Ägg",
+   "aliases": [],
+   "category": "ägg",
+   "fdcId": 1225,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Ägg rått",
+   "per100g": {
+    "kcal": 136,
+    "protein": 12.1,
+    "carbs": 0,
+    "fat": 9.8,
+    "fiber": 0,
+    "sugar": 0.3,
+    "satFat": 2.6,
+    "sodium": 130
+   },
+   "portions": [],
+   "units": [
+    "st"
+   ],
+   "defaultQuantity": 2,
+   "pieceGrams": 50,
+   "pieceGramsNote": "uppskattning för demon",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/agg.svg",
+    "source": "user",
+    "alt": "Ägg",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "apple",
+   "name": "Äpple",
+   "aliases": [],
+   "category": "frukt",
+   "fdcId": 588,
+   "fdcDataType": "Livsmedelsverket",
+   "fdcDescription": "Äpple m. skal",
+   "per100g": {
+    "kcal": 48,
+    "protein": 0,
+    "carbs": 10.6,
+    "fat": 0,
+    "fiber": 2.3,
+    "sugar": 9.9,
+    "satFat": 0,
+    "sodium": 0
+   },
+   "portions": [],
+   "units": [
+    "st",
+    "g"
+   ],
+   "defaultQuantity": 1,
+   "pieceGrams": 182,
+   "pieceGramsNote": "från USDA SR Legacy 171688: 1 st = 182 g (antaget medelstor: USDA foodPortion \"medium (3\" dia)\" = 182 g per 1)",
+   "density": null,
+   "densityNote": "",
+   "image": {
+    "file": "ingredienser/apple.svg",
+    "source": "user",
+    "alt": "Äpple",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "notes": "",
+   "resolvedAt": "2026-11-01"
+  }
+ ],
+ "recipes": [
+  {
+   "schemaVersion": 1,
+   "id": "kottfarssas-med-pasta",
+   "title": "Köttfärssås med pasta",
+   "description": "Vardagens klassiker: färs, lök och morot puttrad i tomat. Färsen kan vara nöt, fläsk eller något emellan.",
+   "servings": 2,
+   "prepMinutes": 10,
+   "cookMinutes": 30,
+   "tags": [
+    "middag",
+    "lunch",
+    "köttfärs",
+    "italienskt"
+   ],
+   "cuisine": "Italienskt",
+   "image": {
+    "file": "recept/kottfarssas-med-pasta.svg",
+    "source": "user",
+    "alt": "Köttfärssås med pasta",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "origin": null,
+   "ingredients": [
+    {
+     "name": "Köttfärs",
+     "quantity": 300,
+     "unit": "g",
+     "grams": 300,
+     "conversionNote": "vägd direkt",
+     "fdcId": 1,
+     "fdcDataType": "Blandning",
+     "fdcDescription": "50 % nöt, 50 % fläsk: Nöt färs rå fett 10% (182 kcal/100 g) och Gris färs rå fett 20% (242 kcal/100 g)",
+     "per100g": {
+      "kcal": 212,
+      "protein": 18.05,
+      "carbs": 0,
+      "fat": 15.65,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 6.8,
+      "sodium": 71.5
+     },
+     "computed": {
+      "kcal": 636,
+      "protein": 54.2,
+      "carbs": 0,
+      "fat": 47,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 20.4,
+      "sodium": 214.5
+     },
+     "optional": false,
+     "alternatives": [],
+     "beefPercent": 50
+    },
+    {
+     "name": "Gul lök",
+     "quantity": 1,
+     "unit": "st",
+     "grams": 110,
+     "conversionNote": "1 st = 110 g (110 g/st — från USDA SR Legacy 170000: 1 st = 110 g (antaget medelstor: USDA foodPortion \"medium (2-1/2\" dia)\" = 110 g per 1))",
+     "fdcId": 344,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Lök gul",
+     "per100g": {
+      "kcal": 39,
+      "protein": 1.2,
+      "carbs": 7.3,
+      "fat": 0.1,
+      "fiber": 1.9,
+      "sugar": 4.5,
+      "satFat": 0,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 42.9,
+      "protein": 1.3,
+      "carbs": 8,
+      "fat": 0.1,
+      "fiber": 2.1,
+      "sugar": 5,
+      "satFat": 0,
+      "sodium": 3.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Vitlök",
+     "quantity": 2,
+     "unit": "klyfta",
+     "grams": 6,
+     "conversionNote": "2 klyfta = 6 g (3 g/klyfta — från USDA SR Legacy 169230: 1 klyfta = 3 g (USDA foodPortion \"clove\" = 3 g per 1))",
+     "fdcId": 371,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Vitlök",
+     "per100g": {
+      "kcal": 128,
+      "protein": 6.8,
+      "carbs": 21.9,
+      "fat": 0.2,
+      "fiber": 5.3,
+      "sugar": 5.4,
+      "satFat": 0,
+      "sodium": 10
+     },
+     "computed": {
+      "kcal": 7.7,
+      "protein": 0.4,
+      "carbs": 1.3,
+      "fat": 0,
+      "fiber": 0.3,
+      "sugar": 0.3,
+      "satFat": 0,
+      "sodium": 0.6
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Morot",
+     "quantity": 1,
+     "unit": "st",
+     "grams": 61,
+     "conversionNote": "1 st = 61 g (61 g/st — från USDA SR Legacy 170393: 1 st = 61 g (antaget medelstor: USDA foodPortion \"medium\" = 61 g per 1))",
+     "fdcId": 289,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Morot",
+     "per100g": {
+      "kcal": 36,
+      "protein": 0.7,
+      "carbs": 6.6,
+      "fat": 0.2,
+      "fiber": 2.4,
+      "sugar": 6.2,
+      "satFat": 0,
+      "sodium": 31
+     },
+     "computed": {
+      "kcal": 22,
+      "protein": 0.4,
+      "carbs": 4,
+      "fat": 0.1,
+      "fiber": 1.5,
+      "sugar": 3.8,
+      "satFat": 0,
+      "sodium": 18.9
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Rapsolja",
+     "quantity": 1,
+     "unit": "msk",
+     "grams": 13.8,
+     "conversionNote": "1 msk = 15 ml x 0,92 g/ml (uppskattning för demon) = 13,8 g",
+     "fdcId": 2189,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Rapsolja",
+     "per100g": {
+      "kcal": 884,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 100,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 7.1,
+      "sodium": 0
+     },
+     "computed": {
+      "kcal": 122,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 13.8,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 1,
+      "sodium": 0
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Krossade tomater",
+     "quantity": 400,
+     "unit": "g",
+     "grams": 400,
+     "conversionNote": "vägd direkt",
+     "fdcId": 407,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Tomat hel konserv. m. lag",
+     "per100g": {
+      "kcal": 25,
+      "protein": 1.1,
+      "carbs": 4.4,
+      "fat": 0.1,
+      "fiber": 0.8,
+      "sugar": 3.8,
+      "satFat": 0,
+      "sodium": 5
+     },
+     "computed": {
+      "kcal": 100,
+      "protein": 4.4,
+      "carbs": 17.6,
+      "fat": 0.4,
+      "fiber": 3.2,
+      "sugar": 15.2,
+      "satFat": 0,
+      "sodium": 20
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Tomatpuré",
+     "quantity": 2,
+     "unit": "msk",
+     "grams": 33,
+     "conversionNote": "2 msk = 30 ml x 1,1 g/ml (uppskattning för demon) = 33 g",
+     "fdcId": 410,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Tomatpuré konc. konserv.",
+     "per100g": {
+      "kcal": 84,
+      "protein": 4.4,
+      "carbs": 13.5,
+      "fat": 0.2,
+      "fiber": 4.7,
+      "sugar": 12.9,
+      "satFat": 0,
+      "sodium": 49
+     },
+     "computed": {
+      "kcal": 27.7,
+      "protein": 1.5,
+      "carbs": 4.5,
+      "fat": 0.1,
+      "fiber": 1.6,
+      "sugar": 4.3,
+      "satFat": 0,
+      "sodium": 16.2
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Salt",
+     "quantity": 1,
+     "unit": "tsk",
+     "grams": 6.17,
+     "conversionNote": "1 tsk = 5 ml x 1,234 g/ml (täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1) = 6,17 g",
+     "fdcId": 1975,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Salt m. jod",
+     "per100g": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 39600
+     },
+     "computed": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 2443.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Svartpeppar",
+     "quantity": 1,
+     "unit": "krm",
+     "grams": 0.47,
+     "conversionNote": "1 krm = 1 ml x 0,467 g/ml (täthet härledd ur USDA foodPortion \"tbsp, ground\" = 6,9 g per 1) = 0,47 g",
+     "fdcId": 170931,
+     "fdcDataType": "SR Legacy",
+     "fdcDescription": "Spices, pepper, black",
+     "per100g": {
+      "kcal": 251,
+      "protein": 10.39,
+      "carbs": 63.95,
+      "fat": 3.26,
+      "fiber": 25.3,
+      "sugar": 0.64,
+      "satFat": 1.39,
+      "sodium": 20
+     },
+     "computed": {
+      "kcal": 1.2,
+      "protein": 0,
+      "carbs": 0.3,
+      "fat": 0,
+      "fiber": 0.1,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 0.1
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Pasta, torkad",
+     "quantity": 160,
+     "unit": "g",
+     "grams": 160,
+     "conversionNote": "vägd direkt",
+     "fdcId": 845,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Pasta okokt",
+     "per100g": {
+      "kcal": 358,
+      "protein": 11.9,
+      "carbs": 71.5,
+      "fat": 1.3,
+      "fiber": 4,
+      "sugar": 0.5,
+      "satFat": 0.1,
+      "sodium": 2
+     },
+     "computed": {
+      "kcal": 572.8,
+      "protein": 19,
+      "carbs": 114.4,
+      "fat": 2.1,
+      "fiber": 6.4,
+      "sugar": 0.8,
+      "satFat": 0.2,
+      "sodium": 3.2
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Till servering"
+    }
+   ],
+   "steps": [
+    "Hacka löken och vitlöken, riv moroten.",
+    "Bryn färsen i oljan, lägg i lök, vitlök och morot och låt dem mjukna.",
+    "Rör ner tomatpuré och krossade tomater, smaka av med salt och peppar och låt puttra 20 minuter.",
+    "Koka pastan enligt paketet och servera med såsen."
+   ],
+   "notes": "",
+   "toppings": [],
+   "nutrition": {
+    "total": {
+     "kcal": 1532.3,
+     "protein": 81.2,
+     "carbs": 150.1,
+     "fat": 63.6,
+     "fiber": 15.2,
+     "sugar": 29.4,
+     "satFat": 21.6,
+     "sodium": 2720.1
+    },
+    "perServing": {
+     "kcal": 766.2,
+     "protein": 40.6,
+     "carbs": 75.1,
+     "fat": 31.8,
+     "fiber": 7.6,
+     "sugar": 14.7,
+     "satFat": 10.8,
+     "sodium": 1360.1
+    }
+   },
+   "meta": {
+    "createdAt": "2026-11-01",
+    "updatedAt": "2026-11-01",
+    "verified": false,
+    "rating": 4,
+    "source": "demo",
+    "archived": false,
+    "archivedAt": null
+   }
+  },
+  {
+   "schemaVersion": 1,
+   "id": "kycklingcurry-med-ris",
+   "title": "Kycklingcurry med ris",
+   "description": "Mild curry på kyckling, paprika och lätt kokosmjölk.",
+   "servings": 2,
+   "prepMinutes": 10,
+   "cookMinutes": 20,
+   "tags": [
+    "middag",
+    "lunch",
+    "kyckling",
+    "curry",
+    "asiatiskt"
+   ],
+   "cuisine": "Asiatiskt",
+   "image": {
+    "file": "recept/kycklingcurry-med-ris.svg",
+    "source": "user",
+    "alt": "Kycklingcurry med ris",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "origin": null,
+   "ingredients": [
+    {
+     "name": "Kycklingfilé",
+     "quantity": 300,
+     "unit": "g",
+     "grams": 300,
+     "conversionNote": "vägd direkt",
+     "fdcId": 1173,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Kyckling bröstfilé rå u. skinn",
+     "per100g": {
+      "kcal": 104,
+      "protein": 23.1,
+      "carbs": 0,
+      "fat": 1.2,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0.4,
+      "sodium": 65
+     },
+     "computed": {
+      "kcal": 312,
+      "protein": 69.3,
+      "carbs": 0,
+      "fat": 3.6,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 1.2,
+      "sodium": 195
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Gul lök",
+     "quantity": 1,
+     "unit": "st",
+     "grams": 110,
+     "conversionNote": "1 st = 110 g (110 g/st — från USDA SR Legacy 170000: 1 st = 110 g (antaget medelstor: USDA foodPortion \"medium (2-1/2\" dia)\" = 110 g per 1))",
+     "fdcId": 344,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Lök gul",
+     "per100g": {
+      "kcal": 39,
+      "protein": 1.2,
+      "carbs": 7.3,
+      "fat": 0.1,
+      "fiber": 1.9,
+      "sugar": 4.5,
+      "satFat": 0,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 42.9,
+      "protein": 1.3,
+      "carbs": 8,
+      "fat": 0.1,
+      "fiber": 2.1,
+      "sugar": 5,
+      "satFat": 0,
+      "sodium": 3.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Röd paprika",
+     "quantity": 1,
+     "unit": "st",
+     "grams": 119,
+     "conversionNote": "1 st = 119 g (119 g/st — från USDA SR Legacy 170108: 1 st = 119 g (antaget medelstor: USDA foodPortion \"medium (approx 2-3/4\" long, 2-1/2 dia.)\" = 119 g per 1))",
+     "fdcId": 351,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Paprika röd",
+     "per100g": {
+      "kcal": 22,
+      "protein": 0.5,
+      "carbs": 4.1,
+      "fat": 0.2,
+      "fiber": 0.9,
+      "sugar": 4.9,
+      "satFat": 0,
+      "sodium": 0
+     },
+     "computed": {
+      "kcal": 26.2,
+      "protein": 0.6,
+      "carbs": 4.9,
+      "fat": 0.2,
+      "fiber": 1.1,
+      "sugar": 5.8,
+      "satFat": 0,
+      "sodium": 0
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Rapsolja",
+     "quantity": 1,
+     "unit": "msk",
+     "grams": 13.8,
+     "conversionNote": "1 msk = 15 ml x 0,92 g/ml (uppskattning för demon) = 13,8 g",
+     "fdcId": 2189,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Rapsolja",
+     "per100g": {
+      "kcal": 884,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 100,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 7.1,
+      "sodium": 0
+     },
+     "computed": {
+      "kcal": 122,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 13.8,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 1,
+      "sodium": 0
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Currypulver",
+     "quantity": 1,
+     "unit": "msk",
+     "grams": 6.39,
+     "conversionNote": "1 msk = 15 ml x 0,426 g/ml (täthet härledd ur USDA foodPortion \"tbsp\" = 6,3 g per 1) = 6,39 g",
+     "fdcId": 170924,
+     "fdcDataType": "SR Legacy",
+     "fdcDescription": "Spices, curry powder",
+     "per100g": {
+      "kcal": 325,
+      "protein": 14.29,
+      "carbs": 55.83,
+      "fat": 14.01,
+      "fiber": 53.2,
+      "sugar": 2.76,
+      "satFat": 1.65,
+      "sodium": 52
+     },
+     "computed": {
+      "kcal": 20.8,
+      "protein": 0.9,
+      "carbs": 3.6,
+      "fat": 0.9,
+      "fiber": 3.4,
+      "sugar": 0.2,
+      "satFat": 0.1,
+      "sodium": 3.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Kokosmjölk, lätt",
+     "quantity": 2,
+     "unit": "dl",
+     "grams": 200,
+     "conversionNote": "2 dl = 200 ml x 1 g/ml (uppskattning för demon) = 200 g",
+     "fdcId": 1566,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Kokosmjölk fett ca 6%",
+     "per100g": {
+      "kcal": 80,
+      "protein": 0.6,
+      "carbs": 3,
+      "fat": 7.1,
+      "fiber": 1.3,
+      "sugar": 0.8,
+      "satFat": 6.2,
+      "sodium": 34
+     },
+     "computed": {
+      "kcal": 160,
+      "protein": 1.2,
+      "carbs": 6,
+      "fat": 14.2,
+      "fiber": 2.6,
+      "sugar": 1.6,
+      "satFat": 12.4,
+      "sodium": 68
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Salt",
+     "quantity": 0.5,
+     "unit": "tsk",
+     "grams": 3.09,
+     "conversionNote": "0,5 tsk = 2,5 ml x 1,234 g/ml (täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1) = 3,09 g",
+     "fdcId": 1975,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Salt m. jod",
+     "per100g": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 39600
+     },
+     "computed": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 1223.6
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Ris, långkornigt",
+     "quantity": 1.5,
+     "unit": "dl",
+     "grams": 127.5,
+     "conversionNote": "1,5 dl = 150 ml x 0,85 g/ml (uppskattning för demon) = 127,5 g",
+     "fdcId": 2481,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Ris långkornigt okokt",
+     "per100g": {
+      "kcal": 352,
+      "protein": 7.8,
+      "carbs": 76.9,
+      "fat": 0.7,
+      "fiber": 1,
+      "sugar": 0.1,
+      "satFat": 0.1,
+      "sodium": 0
+     },
+     "computed": {
+      "kcal": 448.8,
+      "protein": 9.9,
+      "carbs": 98,
+      "fat": 0.9,
+      "fiber": 1.3,
+      "sugar": 0.1,
+      "satFat": 0.1,
+      "sodium": 0
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Till servering"
+    }
+   ],
+   "steps": [
+    "Skär kycklingen i bitar och lök och paprika i strimlor.",
+    "Stek kycklingen i oljan, lägg i lök, paprika och curry och fräs en minut.",
+    "Häll på kokosmjölken och låt sjuda tills kycklingen är genomstekt, cirka 10 minuter.",
+    "Koka riset under tiden och servera."
+   ],
+   "notes": "",
+   "toppings": [],
+   "nutrition": {
+    "total": {
+     "kcal": 1132.7,
+     "protein": 83.2,
+     "carbs": 120.5,
+     "fat": 33.7,
+     "fiber": 10.5,
+     "sugar": 12.7,
+     "satFat": 14.8,
+     "sodium": 1493.2
+    },
+    "perServing": {
+     "kcal": 566.4,
+     "protein": 41.6,
+     "carbs": 60.3,
+     "fat": 16.9,
+     "fiber": 5.3,
+     "sugar": 6.4,
+     "satFat": 7.4,
+     "sodium": 746.6
+    }
+   },
+   "meta": {
+    "createdAt": "2026-11-01",
+    "updatedAt": "2026-11-01",
+    "verified": false,
+    "rating": 5,
+    "source": "demo",
+    "archived": false,
+    "archivedAt": null
+   }
+  },
+  {
+   "schemaVersion": 1,
+   "id": "ugnslax-med-dillpotatis",
+   "title": "Ugnslax med dillpotatis",
+   "description": "Lax i ugn, kokt potatis och en snabb sås på gräddfil och dill.",
+   "servings": 2,
+   "prepMinutes": 10,
+   "cookMinutes": 25,
+   "tags": [
+    "middag",
+    "lunch",
+    "fisk",
+    "ugn",
+    "husman"
+   ],
+   "cuisine": "Husmanskost",
+   "image": {
+    "file": "recept/ugnslax-med-dillpotatis.svg",
+    "source": "user",
+    "alt": "Ugnslax med dillpotatis",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "origin": null,
+   "ingredients": [
+    {
+     "name": "Laxfilé",
+     "quantity": 250,
+     "unit": "g",
+     "grams": 250,
+     "conversionNote": "vägd direkt",
+     "fdcId": 1255,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Lax odlad Norge fjordlax rå",
+     "per100g": {
+      "kcal": 210,
+      "protein": 20.2,
+      "carbs": 0.7,
+      "fat": 14.1,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 1.9,
+      "sodium": 37
+     },
+     "computed": {
+      "kcal": 525,
+      "protein": 50.5,
+      "carbs": 1.8,
+      "fat": 35.3,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 4.8,
+      "sodium": 92.5
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Salt",
+     "quantity": 0.5,
+     "unit": "tsk",
+     "grams": 3.09,
+     "conversionNote": "0,5 tsk = 2,5 ml x 1,234 g/ml (täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1) = 3,09 g",
+     "fdcId": 1975,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Salt m. jod",
+     "per100g": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 39600
+     },
+     "computed": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 1223.6
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Gräddfil 12%",
+     "quantity": 1,
+     "unit": "dl",
+     "grams": 100,
+     "conversionNote": "1 dl = 100 ml x 1 g/ml (uppskattning för demon) = 100 g",
+     "fdcId": 1713,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Gräddfil fett 12%",
+     "per100g": {
+      "kcal": 128,
+      "protein": 2.5,
+      "carbs": 4,
+      "fat": 11.5,
+      "fiber": 0,
+      "sugar": 3.3,
+      "satFat": 7.7,
+      "sodium": 38
+     },
+     "computed": {
+      "kcal": 128,
+      "protein": 2.5,
+      "carbs": 4,
+      "fat": 11.5,
+      "fiber": 0,
+      "sugar": 3.3,
+      "satFat": 7.7,
+      "sodium": 38
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Sås"
+    },
+    {
+     "name": "Dill",
+     "quantity": 10,
+     "unit": "g",
+     "grams": 10,
+     "conversionNote": "vägd direkt",
+     "fdcId": 377,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Dill färsk",
+     "per100g": {
+      "kcal": 58,
+      "protein": 3.7,
+      "carbs": 7.4,
+      "fat": 0.8,
+      "fiber": 2.8,
+      "sugar": 0.8,
+      "satFat": 0.1,
+      "sodium": 26
+     },
+     "computed": {
+      "kcal": 5.8,
+      "protein": 0.4,
+      "carbs": 0.7,
+      "fat": 0.1,
+      "fiber": 0.3,
+      "sugar": 0.1,
+      "satFat": 0,
+      "sodium": 2.6
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Sås"
+    },
+    {
+     "name": "Potatis",
+     "quantity": 400,
+     "unit": "g",
+     "grams": 400,
+     "conversionNote": "vägd direkt",
+     "fdcId": 4457,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Potatis rå",
+     "per100g": {
+      "kcal": 79,
+      "protein": 1.7,
+      "carbs": 16.4,
+      "fat": 0.1,
+      "fiber": 2.1,
+      "sugar": 0.8,
+      "satFat": 0,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 316,
+      "protein": 6.8,
+      "carbs": 65.6,
+      "fat": 0.4,
+      "fiber": 8.4,
+      "sugar": 3.2,
+      "satFat": 0,
+      "sodium": 12
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Till servering"
+    }
+   ],
+   "steps": [
+    "Sätt ugnen på 175° varmluft (200° över-/undervärme). Koka potatisen.",
+    "Lägg laxen i en form, salta och baka cirka 15 minuter. Varmluft bryner fortare, så se efter färgen.",
+    "Rör ihop gräddfil och hackad dill till såsen."
+   ],
+   "notes": "",
+   "toppings": [],
+   "nutrition": {
+    "total": {
+     "kcal": 974.8,
+     "protein": 60.2,
+     "carbs": 72.1,
+     "fat": 47.3,
+     "fiber": 8.7,
+     "sugar": 6.6,
+     "satFat": 12.5,
+     "sodium": 1368.7
+    },
+    "perServing": {
+     "kcal": 487.4,
+     "protein": 30.1,
+     "carbs": 36.1,
+     "fat": 23.7,
+     "fiber": 4.4,
+     "sugar": 3.3,
+     "satFat": 6.3,
+     "sodium": 684.4
+    }
+   },
+   "meta": {
+    "createdAt": "2026-11-01",
+    "updatedAt": "2026-11-01",
+    "verified": false,
+    "rating": null,
+    "source": "demo",
+    "archived": false,
+    "archivedAt": null
+   }
+  },
+  {
+   "schemaVersion": 1,
+   "id": "kramig-svamppasta",
+   "title": "Krämig svamppasta",
+   "description": "Champinjoner brynta tills de fått färg, grädde och riven ost.",
+   "servings": 2,
+   "prepMinutes": 5,
+   "cookMinutes": 20,
+   "tags": [
+    "middag",
+    "lunch",
+    "vegetariskt",
+    "italienskt"
+   ],
+   "cuisine": "Italienskt",
+   "image": {
+    "file": "recept/kramig-svamppasta.svg",
+    "source": "user",
+    "alt": "Krämig svamppasta",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "origin": null,
+   "ingredients": [
+    {
+     "name": "Champinjoner",
+     "quantity": 250,
+     "unit": "g",
+     "grams": 250,
+     "conversionNote": "vägd direkt",
+     "fdcId": 333,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Champinjon",
+     "per100g": {
+      "kcal": 27,
+      "protein": 2.4,
+      "carbs": 2.7,
+      "fat": 0.2,
+      "fiber": 2.4,
+      "sugar": 0.1,
+      "satFat": 0,
+      "sodium": 0
+     },
+     "computed": {
+      "kcal": 67.5,
+      "protein": 6,
+      "carbs": 6.8,
+      "fat": 0.5,
+      "fiber": 6,
+      "sugar": 0.3,
+      "satFat": 0,
+      "sodium": 0
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Gul lök",
+     "quantity": 1,
+     "unit": "st",
+     "grams": 110,
+     "conversionNote": "1 st = 110 g (110 g/st — från USDA SR Legacy 170000: 1 st = 110 g (antaget medelstor: USDA foodPortion \"medium (2-1/2\" dia)\" = 110 g per 1))",
+     "fdcId": 344,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Lök gul",
+     "per100g": {
+      "kcal": 39,
+      "protein": 1.2,
+      "carbs": 7.3,
+      "fat": 0.1,
+      "fiber": 1.9,
+      "sugar": 4.5,
+      "satFat": 0,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 42.9,
+      "protein": 1.3,
+      "carbs": 8,
+      "fat": 0.1,
+      "fiber": 2.1,
+      "sugar": 5,
+      "satFat": 0,
+      "sodium": 3.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Vitlök",
+     "quantity": 1,
+     "unit": "klyfta",
+     "grams": 3,
+     "conversionNote": "1 klyfta = 3 g (3 g/klyfta — från USDA SR Legacy 169230: 1 klyfta = 3 g (USDA foodPortion \"clove\" = 3 g per 1))",
+     "fdcId": 371,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Vitlök",
+     "per100g": {
+      "kcal": 128,
+      "protein": 6.8,
+      "carbs": 21.9,
+      "fat": 0.2,
+      "fiber": 5.3,
+      "sugar": 5.4,
+      "satFat": 0,
+      "sodium": 10
+     },
+     "computed": {
+      "kcal": 3.8,
+      "protein": 0.2,
+      "carbs": 0.7,
+      "fat": 0,
+      "fiber": 0.2,
+      "sugar": 0.2,
+      "satFat": 0,
+      "sodium": 0.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Smör",
+     "quantity": 10,
+     "unit": "g",
+     "grams": 10,
+     "conversionNote": "vägd direkt",
+     "fdcId": 29,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Smör fett 80%",
+     "per100g": {
+      "kcal": 766,
+      "protein": 0.6,
+      "carbs": 0,
+      "fat": 86.3,
+      "fiber": 0,
+      "sugar": 0.2,
+      "satFat": 58.8,
+      "sodium": 480
+     },
+     "computed": {
+      "kcal": 76.6,
+      "protein": 0.1,
+      "carbs": 0,
+      "fat": 8.6,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 5.9,
+      "sodium": 48
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Matlagningsgrädde 15%",
+     "quantity": 2,
+     "unit": "dl",
+     "grams": 200,
+     "conversionNote": "2 dl = 200 ml x 1 g/ml (uppskattning för demon) = 200 g",
+     "fdcId": 1717,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Matlagningsgrädde fett 15%",
+     "per100g": {
+      "kcal": 162,
+      "protein": 3,
+      "carbs": 4.2,
+      "fat": 15,
+      "fiber": 0,
+      "sugar": 4.2,
+      "satFat": 9.6,
+      "sodium": 35
+     },
+     "computed": {
+      "kcal": 324,
+      "protein": 6,
+      "carbs": 8.4,
+      "fat": 30,
+      "fiber": 0,
+      "sugar": 8.4,
+      "satFat": 19.2,
+      "sodium": 70
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Hårdost 26%",
+     "quantity": 40,
+     "unit": "g",
+     "grams": 40,
+     "conversionNote": "vägd direkt",
+     "fdcId": 79,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Ost hårdost fett 26%",
+     "per100g": {
+      "kcal": 337,
+      "protein": 24.9,
+      "carbs": 1.4,
+      "fat": 26,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 17,
+      "sodium": 390
+     },
+     "computed": {
+      "kcal": 134.8,
+      "protein": 10,
+      "carbs": 0.6,
+      "fat": 10.4,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 6.8,
+      "sodium": 156
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Persilja",
+     "quantity": 1,
+     "unit": "msk",
+     "grams": 4.05,
+     "conversionNote": "1 msk = 15 ml x 0,27 g/ml (Finhackad färsk persilja, löst packad: 1 msk ≈ 4 g (uppskattning).) = 4,05 g",
+     "fdcId": 352,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Persilja blad",
+     "per100g": {
+      "kcal": 78,
+      "protein": 5.6,
+      "carbs": 9.4,
+      "fat": 1.1,
+      "fiber": 3.9,
+      "sugar": 0.7,
+      "satFat": 0.3,
+      "sodium": 53
+     },
+     "computed": {
+      "kcal": 3.2,
+      "protein": 0.2,
+      "carbs": 0.4,
+      "fat": 0,
+      "fiber": 0.2,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 2.1
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Salt",
+     "quantity": 0.5,
+     "unit": "tsk",
+     "grams": 3.09,
+     "conversionNote": "0,5 tsk = 2,5 ml x 1,234 g/ml (täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1) = 3,09 g",
+     "fdcId": 1975,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Salt m. jod",
+     "per100g": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 39600
+     },
+     "computed": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 1223.6
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Pasta, torkad",
+     "quantity": 160,
+     "unit": "g",
+     "grams": 160,
+     "conversionNote": "vägd direkt",
+     "fdcId": 845,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Pasta okokt",
+     "per100g": {
+      "kcal": 358,
+      "protein": 11.9,
+      "carbs": 71.5,
+      "fat": 1.3,
+      "fiber": 4,
+      "sugar": 0.5,
+      "satFat": 0.1,
+      "sodium": 2
+     },
+     "computed": {
+      "kcal": 572.8,
+      "protein": 19,
+      "carbs": 114.4,
+      "fat": 2.1,
+      "fiber": 6.4,
+      "sugar": 0.8,
+      "satFat": 0.2,
+      "sodium": 3.2
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Till servering"
+    }
+   ],
+   "steps": [
+    "Skiva svampen och bryn den i smöret tills vätskan kokat bort.",
+    "Lägg i hackad lök och vitlök och fräs mjukt.",
+    "Häll på grädden, låt koka ihop och rör ner riven ost.",
+    "Vänd ner den kokta pastan och strö över persilja."
+   ],
+   "notes": "",
+   "toppings": [],
+   "nutrition": {
+    "total": {
+     "kcal": 1225.6,
+     "protein": 42.8,
+     "carbs": 139.3,
+     "fat": 51.7,
+     "fiber": 14.9,
+     "sugar": 14.7,
+     "satFat": 32.1,
+     "sodium": 1506.5
+    },
+    "perServing": {
+     "kcal": 612.8,
+     "protein": 21.4,
+     "carbs": 69.7,
+     "fat": 25.9,
+     "fiber": 7.5,
+     "sugar": 7.4,
+     "satFat": 16.1,
+     "sodium": 753.3
+    }
+   },
+   "meta": {
+    "createdAt": "2026-11-01",
+    "updatedAt": "2026-11-01",
+    "verified": false,
+    "rating": 4,
+    "source": "demo",
+    "archived": false,
+    "archivedAt": null
+   }
+  },
+  {
+   "schemaVersion": 1,
+   "id": "ugnspannkaka",
+   "title": "Ugnspannkaka med lingon",
+   "description": "Tjock pannkaka i långpanna, med lingonsylt.",
+   "servings": 3,
+   "prepMinutes": 10,
+   "cookMinutes": 30,
+   "tags": [
+    "middag",
+    "lunch",
+    "vegetariskt",
+    "ugn",
+    "husman"
+   ],
+   "cuisine": "Husmanskost",
+   "image": {
+    "file": "recept/ugnspannkaka.svg",
+    "source": "user",
+    "alt": "Ugnspannkaka med lingon",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "origin": null,
+   "ingredients": [
+    {
+     "name": "Vetemjöl",
+     "quantity": 2.5,
+     "unit": "dl",
+     "grams": 150,
+     "conversionNote": "2,5 dl = 250 ml x 0,6 g/ml (uppskattning för demon) = 150 g",
+     "fdcId": 1941,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Vetemjöl",
+     "per100g": {
+      "kcal": 352,
+      "protein": 8.5,
+      "carbs": 72.4,
+      "fat": 1.9,
+      "fiber": 3.6,
+      "sugar": 1.6,
+      "satFat": 0.3,
+      "sodium": 1
+     },
+     "computed": {
+      "kcal": 528,
+      "protein": 12.8,
+      "carbs": 108.6,
+      "fat": 2.9,
+      "fiber": 5.4,
+      "sugar": 2.4,
+      "satFat": 0.5,
+      "sodium": 1.5
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Mjölk 3%",
+     "quantity": 6,
+     "unit": "dl",
+     "grams": 618,
+     "conversionNote": "6 dl = 600 ml x 1,03 g/ml (uppskattning för demon) = 618 g",
+     "fdcId": 123,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Mjölk fett 3% berikad",
+     "per100g": {
+      "kcal": 60,
+      "protein": 3.6,
+      "carbs": 4.6,
+      "fat": 3,
+      "fiber": 0,
+      "sugar": 4.6,
+      "satFat": 1.9,
+      "sodium": 34
+     },
+     "computed": {
+      "kcal": 370.8,
+      "protein": 22.2,
+      "carbs": 28.4,
+      "fat": 18.5,
+      "fiber": 0,
+      "sugar": 28.4,
+      "satFat": 11.7,
+      "sodium": 210.1
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Ägg",
+     "quantity": 3,
+     "unit": "st",
+     "grams": 150,
+     "conversionNote": "3 st = 150 g (50 g/st — uppskattning för demon)",
+     "fdcId": 1225,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Ägg rått",
+     "per100g": {
+      "kcal": 136,
+      "protein": 12.1,
+      "carbs": 0,
+      "fat": 9.8,
+      "fiber": 0,
+      "sugar": 0.3,
+      "satFat": 2.6,
+      "sodium": 130
+     },
+     "computed": {
+      "kcal": 204,
+      "protein": 18.2,
+      "carbs": 0,
+      "fat": 14.7,
+      "fiber": 0,
+      "sugar": 0.5,
+      "satFat": 3.9,
+      "sodium": 195
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Smör",
+     "quantity": 25,
+     "unit": "g",
+     "grams": 25,
+     "conversionNote": "vägd direkt",
+     "fdcId": 29,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Smör fett 80%",
+     "per100g": {
+      "kcal": 766,
+      "protein": 0.6,
+      "carbs": 0,
+      "fat": 86.3,
+      "fiber": 0,
+      "sugar": 0.2,
+      "satFat": 58.8,
+      "sodium": 480
+     },
+     "computed": {
+      "kcal": 191.5,
+      "protein": 0.2,
+      "carbs": 0,
+      "fat": 21.6,
+      "fiber": 0,
+      "sugar": 0.1,
+      "satFat": 14.7,
+      "sodium": 120
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Salt",
+     "quantity": 0.5,
+     "unit": "tsk",
+     "grams": 3.09,
+     "conversionNote": "0,5 tsk = 2,5 ml x 1,234 g/ml (täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1) = 3,09 g",
+     "fdcId": 1975,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Salt m. jod",
+     "per100g": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 39600
+     },
+     "computed": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 1223.6
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Lingonsylt",
+     "quantity": 6,
+     "unit": "msk",
+     "grams": 117,
+     "conversionNote": "6 msk = 90 ml x 1,3 g/ml (uppskattning för demon) = 117 g",
+     "fdcId": 1798,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Lingonsylt",
+     "per100g": {
+      "kcal": 148,
+      "protein": 0.2,
+      "carbs": 35.3,
+      "fat": 0.2,
+      "fiber": 1,
+      "sugar": 30.8,
+      "satFat": 0,
+      "sodium": 12
+     },
+     "computed": {
+      "kcal": 173.2,
+      "protein": 0.2,
+      "carbs": 41.3,
+      "fat": 0.2,
+      "fiber": 1.2,
+      "sugar": 36,
+      "satFat": 0,
+      "sodium": 14
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Till servering"
+    }
+   ],
+   "steps": [
+    "Sätt ugnen på 200° varmluft (225° över-/undervärme) och smält smöret i en långpanna.",
+    "Vispa mjöl, salt och hälften av mjölken slät, vispa i resten av mjölken och äggen.",
+    "Häll smeten i pannan och grädda cirka 25 minuter, tills den fått färg.",
+    "Servera med lingonsylt."
+   ],
+   "notes": "",
+   "toppings": [],
+   "nutrition": {
+    "total": {
+     "kcal": 1467.5,
+     "protein": 53.6,
+     "carbs": 178.3,
+     "fat": 57.9,
+     "fiber": 6.6,
+     "sugar": 67.4,
+     "satFat": 30.8,
+     "sodium": 1764.2
+    },
+    "perServing": {
+     "kcal": 489.2,
+     "protein": 17.9,
+     "carbs": 59.4,
+     "fat": 19.3,
+     "fiber": 2.2,
+     "sugar": 22.5,
+     "satFat": 10.3,
+     "sodium": 588.1
+    }
+   },
+   "meta": {
+    "createdAt": "2026-11-01",
+    "updatedAt": "2026-11-01",
+    "verified": false,
+    "rating": 3,
+    "source": "demo",
+    "archived": false,
+    "archivedAt": null
+   }
+  },
+  {
+   "schemaVersion": 1,
+   "id": "flaskkarre-med-rotfrukter",
+   "title": "Fläskkarré med rotfrukter",
+   "description": "Karré och rotfrukter på samma plåt.",
+   "servings": 2,
+   "prepMinutes": 15,
+   "cookMinutes": 40,
+   "tags": [
+    "middag",
+    "lunch",
+    "fläsk",
+    "ugn"
+   ],
+   "cuisine": null,
+   "image": {
+    "file": "recept/flaskkarre-med-rotfrukter.svg",
+    "source": "user",
+    "alt": "Fläskkarré med rotfrukter",
+    "photographer": null,
+    "photographerUrl": null,
+    "sourceUrl": null
+   },
+   "origin": null,
+   "ingredients": [
+    {
+     "name": "Fläskkarré",
+     "quantity": 300,
+     "unit": "g",
+     "grams": 300,
+     "conversionNote": "vägd direkt",
+     "fdcId": 978,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Gris fläskkarré rå",
+     "per100g": {
+      "kcal": 171,
+      "protein": 17.8,
+      "carbs": 0,
+      "fat": 11.2,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 4.8,
+      "sodium": 57
+     },
+     "computed": {
+      "kcal": 513,
+      "protein": 53.4,
+      "carbs": 0,
+      "fat": 33.6,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 14.4,
+      "sodium": 171
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Palsternacka",
+     "quantity": 2,
+     "unit": "st",
+     "grams": 300,
+     "conversionNote": "2 st = 300 g (150 g/st — Medelstor palsternacka ≈ 150 g. Uppskattning.)",
+     "fdcId": 290,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Palsternacka",
+     "per100g": {
+      "kcal": 71,
+      "protein": 1.7,
+      "carbs": 12.6,
+      "fat": 0.6,
+      "fiber": 3.8,
+      "sugar": 6,
+      "satFat": 0.1,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 213,
+      "protein": 5.1,
+      "carbs": 37.8,
+      "fat": 1.8,
+      "fiber": 11.4,
+      "sugar": 18,
+      "satFat": 0.3,
+      "sodium": 9
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Morot",
+     "quantity": 2,
+     "unit": "st",
+     "grams": 122,
+     "conversionNote": "2 st = 122 g (61 g/st — från USDA SR Legacy 170393: 1 st = 61 g (antaget medelstor: USDA foodPortion \"medium\" = 61 g per 1))",
+     "fdcId": 289,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Morot",
+     "per100g": {
+      "kcal": 36,
+      "protein": 0.7,
+      "carbs": 6.6,
+      "fat": 0.2,
+      "fiber": 2.4,
+      "sugar": 6.2,
+      "satFat": 0,
+      "sodium": 31
+     },
+     "computed": {
+      "kcal": 43.9,
+      "protein": 0.9,
+      "carbs": 8.1,
+      "fat": 0.2,
+      "fiber": 2.9,
+      "sugar": 7.6,
+      "satFat": 0,
+      "sodium": 37.8
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Rödbeta",
+     "quantity": 2,
+     "unit": "st",
+     "grams": 240,
+     "conversionNote": "2 st = 240 g (120 g/st — Medelstor rödbeta ≈ 120 g. Uppskattning.)",
+     "fdcId": 294,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Rödbeta",
+     "per100g": {
+      "kcal": 51,
+      "protein": 1.2,
+      "carbs": 9.8,
+      "fat": 0.1,
+      "fiber": 2.6,
+      "sugar": 9.4,
+      "satFat": 0,
+      "sodium": 20
+     },
+     "computed": {
+      "kcal": 122.4,
+      "protein": 2.9,
+      "carbs": 23.5,
+      "fat": 0.2,
+      "fiber": 6.2,
+      "sugar": 22.6,
+      "satFat": 0,
+      "sodium": 48
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Gul lök",
+     "quantity": 1,
+     "unit": "st",
+     "grams": 110,
+     "conversionNote": "1 st = 110 g (110 g/st — från USDA SR Legacy 170000: 1 st = 110 g (antaget medelstor: USDA foodPortion \"medium (2-1/2\" dia)\" = 110 g per 1))",
+     "fdcId": 344,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Lök gul",
+     "per100g": {
+      "kcal": 39,
+      "protein": 1.2,
+      "carbs": 7.3,
+      "fat": 0.1,
+      "fiber": 1.9,
+      "sugar": 4.5,
+      "satFat": 0,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 42.9,
+      "protein": 1.3,
+      "carbs": 8,
+      "fat": 0.1,
+      "fiber": 2.1,
+      "sugar": 5,
+      "satFat": 0,
+      "sodium": 3.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Rapsolja",
+     "quantity": 1,
+     "unit": "msk",
+     "grams": 13.8,
+     "conversionNote": "1 msk = 15 ml x 0,92 g/ml (uppskattning för demon) = 13,8 g",
+     "fdcId": 2189,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Rapsolja",
+     "per100g": {
+      "kcal": 884,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 100,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 7.1,
+      "sodium": 0
+     },
+     "computed": {
+      "kcal": 122,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 13.8,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 1,
+      "sodium": 0
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Timjan, torkad",
+     "quantity": 1,
+     "unit": "tsk",
+     "grams": 1.45,
+     "conversionNote": "1 tsk = 5 ml x 0,291 g/ml (täthet härledd ur USDA foodPortion \"tbsp, ground\" = 4,3 g per 1) = 1,45 g",
+     "fdcId": 170938,
+     "fdcDataType": "SR Legacy",
+     "fdcDescription": "Spices, thyme, dried",
+     "per100g": {
+      "kcal": 276,
+      "protein": 9.11,
+      "carbs": 63.94,
+      "fat": 7.43,
+      "fiber": 37,
+      "sugar": 1.71,
+      "satFat": 2.73,
+      "sodium": 55
+     },
+     "computed": {
+      "kcal": 4,
+      "protein": 0.1,
+      "carbs": 0.9,
+      "fat": 0.1,
+      "fiber": 0.5,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 0.8
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Salt",
+     "quantity": 1,
+     "unit": "tsk",
+     "grams": 6.17,
+     "conversionNote": "1 tsk = 5 ml x 1,234 g/ml (täthet härledd ur USDA SR Legacy 173468, USDA foodPortion \"cup\" = 292 g per 1) = 6,17 g",
+     "fdcId": 1975,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Salt m. jod",
+     "per100g": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 39600
+     },
+     "computed": {
+      "kcal": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0,
+      "fiber": 0,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 2443.3
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Svartpeppar",
+     "quantity": 1,
+     "unit": "krm",
+     "grams": 0.47,
+     "conversionNote": "1 krm = 1 ml x 0,467 g/ml (täthet härledd ur USDA foodPortion \"tbsp, ground\" = 6,9 g per 1) = 0,47 g",
+     "fdcId": 170931,
+     "fdcDataType": "SR Legacy",
+     "fdcDescription": "Spices, pepper, black",
+     "per100g": {
+      "kcal": 251,
+      "protein": 10.39,
+      "carbs": 63.95,
+      "fat": 3.26,
+      "fiber": 25.3,
+      "sugar": 0.64,
+      "satFat": 1.39,
+      "sodium": 20
+     },
+     "computed": {
+      "kcal": 1.2,
+      "protein": 0,
+      "carbs": 0.3,
+      "fat": 0,
+      "fiber": 0.1,
+      "sugar": 0,
+      "satFat": 0,
+      "sodium": 0.1
+     },
+     "optional": false,
+     "alternatives": []
+    },
+    {
+     "name": "Potatis",
+     "quantity": 300,
+     "unit": "g",
+     "grams": 300,
+     "conversionNote": "vägd direkt",
+     "fdcId": 4457,
+     "fdcDataType": "Livsmedelsverket",
+     "fdcDescription": "Potatis rå",
+     "per100g": {
+      "kcal": 79,
+      "protein": 1.7,
+      "carbs": 16.4,
+      "fat": 0.1,
+      "fiber": 2.1,
+      "sugar": 0.8,
+      "satFat": 0,
+      "sodium": 3
+     },
+     "computed": {
+      "kcal": 237,
+      "protein": 5.1,
+      "carbs": 49.2,
+      "fat": 0.3,
+      "fiber": 6.3,
+      "sugar": 2.4,
+      "satFat": 0,
+      "sodium": 9
+     },
+     "optional": false,
+     "alternatives": [],
+     "section": "Till servering"
+    }
+   ],
+   "steps": [
+    "Sätt ugnen på 200° varmluft (225° över-/undervärme).",
+    "Skär rotfrukterna och potatisen i bitar, vänd dem i olja, timjan och salt på en plåt.",
+    "Lägg karrén i mitten och rosta allt cirka 35 minuter."
+   ],
+   "notes": "",
+   "toppings": [],
+   "nutrition": {
+    "total": {
+     "kcal": 1299.4,
+     "protein": 68.8,
+     "carbs": 127.8,
+     "fat": 50.1,
+     "fiber": 29.5,
+     "sugar": 55.6,
+     "satFat": 15.7,
+     "sodium": 2722.3
+    },
+    "perServing": {
+     "kcal": 649.7,
+     "protein": 34.4,
+     "carbs": 63.9,
+     "fat": 25.1,
+     "fiber": 14.8,
+     "sugar": 27.8,
+     "satFat": 7.9,
+     "sodium": 1361.2
+    }
+   },
+   "meta": {
+    "createdAt": "2026-11-01",
+    "updatedAt": "2026-11-01",
+    "verified": false,
+    "rating": null,
+    "source": "demo",
+    "archived": false,
+    "archivedAt": null
+   }
+  }
+ ],
+ "shelves": [
+  {
+   "schemaVersion": 1,
+   "id": "yoghurt",
+   "name": "Yoghurt",
+   "definition": {
+    "include": [
+     "Exempelprodukter för demon: yoghurt."
+    ],
+    "exclude": []
+   },
+   "queries": [
+    "yoghurt"
+   ],
+   "products": [
+    {
+     "code": "90000001_ST",
+     "labels": {
+      "smak": "naturell",
+      "fett": 3
+     },
+     "name": "Yoghurt Naturell 3%",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 60,
+      "protein": 3.6,
+      "carbs": 4.4,
+      "fat": 3,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/yoghurt-0.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000002_ST",
+     "labels": {
+      "smak": "naturell",
+      "stil": "grekisk",
+      "fett": 10
+     },
+     "name": "Grekisk Yoghurt 10%",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 122,
+      "protein": 4,
+      "carbs": 4,
+      "fat": 10,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/yoghurt-1.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000003_ST",
+     "labels": {
+      "smak": "vanilj",
+      "fett": 2
+     },
+     "name": "Vaniljyoghurt 2%",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 85,
+      "protein": 3.4,
+      "carbs": 12,
+      "fat": 2,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/yoghurt-2.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000004_ST",
+     "labels": {
+      "smak": "skogsbär",
+      "fett": 2
+     },
+     "name": "Skogsbärsyoghurt 2%",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 83,
+      "protein": 3.3,
+      "carbs": 11.5,
+      "fat": 2,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/yoghurt-3.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000005_ST",
+     "labels": {
+      "smak": "naturell",
+      "fett": 1.5,
+      "laktosfri": true
+     },
+     "name": "Laktosfri Yoghurt 1,5%",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 47,
+      "protein": 3.6,
+      "carbs": 3.5,
+      "fat": 1.5,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/yoghurt-4.svg",
+     "fetchedAt": "2026-11-01"
+    }
+   ],
+   "rejected": [],
+   "undecided": [],
+   "ingredient": {
+    "category": "mejeri",
+    "units": [
+     "dl"
+    ],
+    "defaultQuantity": 2,
+    "density": 1.03
+   },
+   "appliesTo": [
+    "yoghurt"
+   ]
+  },
+  {
+   "schemaVersion": 1,
+   "id": "pasta",
+   "name": "Pasta, torkad",
+   "definition": {
+    "include": [
+     "Exempelprodukter för demon: pasta, torkad."
+    ],
+    "exclude": []
+   },
+   "queries": [
+    "pasta, torkad"
+   ],
+   "products": [
+    {
+     "code": "90000006_ST",
+     "labels": {
+      "form": "spaghetti"
+     },
+     "name": "Spaghetti",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 358,
+      "protein": 12,
+      "carbs": 71,
+      "fat": 1.5,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/pasta-0.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000007_ST",
+     "labels": {
+      "form": "penne"
+     },
+     "name": "Penne",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 358,
+      "protein": 12,
+      "carbs": 71,
+      "fat": 1.5,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/pasta-1.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000008_ST",
+     "labels": {
+      "form": "fusilli",
+      "fullkorn": true
+     },
+     "name": "Fullkornsfusilli",
+     "brand": "Exempel",
+     "size": "500g",
+     "per100g": {
+      "kcal": 345,
+      "protein": 13,
+      "carbs": 64,
+      "fat": 2.5,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/pasta-2.svg",
+     "fetchedAt": "2026-11-01"
+    }
+   ],
+   "rejected": [],
+   "undecided": [],
+   "ingredient": {
+    "category": "spannmål",
+    "units": [
+     "g"
+    ],
+    "defaultQuantity": 80
+   },
+   "appliesTo": [
+    "pasta"
+   ]
+  },
+  {
+   "schemaVersion": 1,
+   "id": "ris",
+   "name": "Ris",
+   "definition": {
+    "include": [
+     "Exempelprodukter för demon: ris."
+    ],
+    "exclude": []
+   },
+   "queries": [
+    "ris"
+   ],
+   "products": [
+    {
+     "code": "90000009_ST",
+     "labels": {
+      "sort": "jasmin"
+     },
+     "name": "Jasminris",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 355,
+      "protein": 7,
+      "carbs": 79,
+      "fat": 0.6,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/ris-0.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000010_ST",
+     "labels": {
+      "sort": "basmati"
+     },
+     "name": "Basmatiris",
+     "brand": "Exempel",
+     "size": "1000g",
+     "per100g": {
+      "kcal": 352,
+      "protein": 8,
+      "carbs": 78,
+      "fat": 0.8,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/ris-1.svg",
+     "fetchedAt": "2026-11-01"
+    }
+   ],
+   "rejected": [],
+   "undecided": [],
+   "ingredient": {
+    "category": "spannmål",
+    "units": [
+     "dl",
+     "g"
+    ],
+    "defaultQuantity": 1,
+    "density": 0.85
+   },
+   "appliesTo": [
+    "ris"
+   ]
+  },
+  {
+   "schemaVersion": 1,
+   "id": "potatis",
+   "name": "Potatis",
+   "definition": {
+    "include": [
+     "Exempelprodukter för demon: potatis."
+    ],
+    "exclude": []
+   },
+   "queries": [
+    "potatis"
+   ],
+   "products": [],
+   "rejected": [],
+   "undecided": [],
+   "ingredient": {
+    "category": "grönsaker",
+    "units": [
+     "g"
+    ],
+    "defaultQuantity": 300
+   },
+   "appliesTo": [
+    "potatis"
+   ]
+  },
+  {
+   "schemaVersion": 1,
+   "id": "matbrod",
+   "name": "Matbröd",
+   "definition": {
+    "include": [
+     "Exempelprodukter för demon: matbröd."
+    ],
+    "exclude": []
+   },
+   "queries": [
+    "matbröd"
+   ],
+   "products": [
+    {
+     "code": "90000011_ST",
+     "labels": {
+      "sort": "tortilla"
+     },
+     "name": "Tortilla Original 8p",
+     "brand": "Exempel",
+     "size": "320g",
+     "per100g": {
+      "kcal": 300,
+      "protein": 8.5,
+      "carbs": 50,
+      "fat": 6.5,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/matbrod-0.svg",
+     "fetchedAt": "2026-11-01"
+    },
+    {
+     "code": "90000012_ST",
+     "labels": {
+      "sort": "naan"
+     },
+     "name": "Naan Garlic 2p",
+     "brand": "Exempel",
+     "size": "260g",
+     "per100g": {
+      "kcal": 285,
+      "protein": 8,
+      "carbs": 48,
+      "fat": 6,
+      "fiber": null,
+      "sugar": null,
+      "satFat": null,
+      "sodium": null
+     },
+     "image": "hylla/matbrod-1.svg",
+     "fetchedAt": "2026-11-01"
+    }
+   ],
+   "rejected": [],
+   "undecided": [],
+   "ingredient": {
+    "category": "spannmål",
+    "units": [
+     "st"
+    ],
+    "defaultQuantity": 2
+   },
+   "appliesTo": [
+    "tortilla"
+   ]
+  }
+ ],
+ "goods": [
+  {
+   "id": "tandkram",
+   "name": "Tandkräm",
+   "aisle": "resten",
+   "image": "hylla/vara-0.svg"
+  },
+  {
+   "id": "toalettpapper",
+   "name": "Toalettpapper",
+   "aisle": "resten",
+   "image": "hylla/vara-1.svg"
+  },
+  {
+   "id": "diskmedel",
+   "name": "Diskmedel",
+   "aisle": "resten",
+   "image": "hylla/vara-2.svg"
+  },
+  {
+   "id": "soppasar",
+   "name": "Soppåsar",
+   "aisle": "resten",
+   "image": "hylla/vara-3.svg"
+  },
+  {
+   "id": "hushallspapper",
+   "name": "Hushållspapper",
+   "aisle": "resten",
+   "image": "hylla/vara-4.svg"
+  },
+  {
+   "id": "tval",
+   "name": "Tvål",
+   "aisle": "resten",
+   "image": "hylla/vara-5.svg"
+  }
+ ],
+ "frukost": {
+  "schemaVersion": 1,
+  "smorgas": {
+   "spread": {
+    "pantryId": "smor",
+    "quantity": 5,
+    "unit": "g",
+    "note": ""
+   },
+   "breads": [
+    {
+     "pantryId": "brod",
+     "quantity": 1,
+     "unit": "skiva",
+     "note": ""
+    },
+    {
+     "pantryId": "knackebrod",
+     "quantity": 1,
+     "unit": "st",
+     "note": ""
+    }
+   ],
+   "toppings": [
+    {
+     "pantryId": "hardost",
+     "quantity": 15,
+     "unit": "g",
+     "note": "två tunna skivor"
+    },
+    {
+     "pantryId": "skinka",
+     "quantity": 15,
+     "unit": "g",
+     "note": ""
+    },
+    {
+     "pantryId": "gurka",
+     "quantity": 20,
+     "unit": "g",
+     "note": ""
+    },
+    {
+     "pantryId": "tomat",
+     "quantity": 30,
+     "unit": "g",
+     "note": ""
+    }
+   ],
+   "shelves": {
+    "breads": [],
+    "toppings": []
+   }
+  },
+  "grot": {
+   "grains": [
+    {
+     "pantryId": "havregryn",
+     "quantity": 1,
+     "unit": "dl",
+     "note": "",
+     "water": {
+      "quantity": 2.5,
+      "unit": "dl"
+     },
+     "cookNote": "Koka upp och sjud ett par minuter under omrörning."
+    }
+   ],
+   "water": "vatten",
+   "salt": {
+    "pantryId": "salt",
+    "quantity": 0.5,
+    "unit": "krm",
+    "note": ""
+   },
+   "toppings": [
+    {
+     "pantryId": "mjolk",
+     "quantity": 1,
+     "unit": "dl",
+     "note": ""
+    },
+    {
+     "pantryId": "kanel",
+     "quantity": 0.5,
+     "unit": "tsk",
+     "note": ""
+    },
+    {
+     "pantryId": "lingonsylt",
+     "quantity": 1,
+     "unit": "msk",
+     "note": ""
+    },
+    {
+     "pantryId": "banan",
+     "quantity": 0.5,
+     "unit": "st",
+     "note": ""
+    }
+   ],
+   "presets": [
+    {
+     "name": "Klassisk",
+     "mixins": [],
+     "toppings": [
+      "mjolk",
+      "kanel"
+     ]
+    },
+    {
+     "name": "Lingon",
+     "mixins": [],
+     "toppings": [
+      "mjolk",
+      "lingonsylt"
+     ]
+    }
+   ],
+   "hidesRecipes": []
+  },
+  "overnightOats": {
+   "base": [
+    {
+     "pantryId": "havregryn",
+     "quantity": 1,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "liquids": [
+    {
+     "pantryId": "mjolk",
+     "quantity": 1,
+     "unit": "dl",
+     "note": ""
+    },
+    {
+     "pantryId": "yoghurt",
+     "quantity": 1,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "mixins": [
+    {
+     "pantryId": "honung",
+     "quantity": 1,
+     "unit": "tsk",
+     "note": ""
+    },
+    {
+     "pantryId": "chiafron",
+     "quantity": 1,
+     "unit": "msk",
+     "note": ""
+    }
+   ],
+   "toppings": [
+    {
+     "pantryId": "blabar",
+     "quantity": 0.5,
+     "unit": "dl",
+     "note": ""
+    },
+    {
+     "pantryId": "banan",
+     "quantity": 0.5,
+     "unit": "st",
+     "note": ""
+    }
+   ],
+   "presets": [
+    {
+     "name": "Blåbär",
+     "liquid": "mjolk",
+     "mixins": [
+      "honung"
+     ],
+     "toppings": [
+      "blabar"
+     ]
+    }
+   ],
+   "shelves": {
+    "liquids": [],
+    "mixins": [],
+    "toppings": []
+   }
+  },
+  "chiapudding": {
+   "base": [
+    {
+     "pantryId": "chiafron",
+     "quantity": 2,
+     "unit": "msk",
+     "note": ""
+    }
+   ],
+   "liquids": [
+    {
+     "pantryId": "mjolk",
+     "quantity": 2,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "mixins": [
+    {
+     "pantryId": "honung",
+     "quantity": 1,
+     "unit": "tsk",
+     "note": ""
+    }
+   ],
+   "toppings": [
+    {
+     "pantryId": "blabar",
+     "quantity": 0.5,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "presets": [],
+   "shelves": {
+    "liquids": [],
+    "mixins": [],
+    "toppings": []
+   }
+  },
+  "filYoghurt": {
+   "base": [],
+   "liquids": [
+    {
+     "pantryId": "filmjolk",
+     "quantity": 2,
+     "unit": "dl",
+     "note": ""
+    },
+    {
+     "pantryId": "yoghurt",
+     "quantity": 2,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "mixins": [],
+   "toppings": [
+    {
+     "pantryId": "blabar",
+     "quantity": 0.5,
+     "unit": "dl",
+     "note": ""
+    },
+    {
+     "pantryId": "honung",
+     "quantity": 1,
+     "unit": "tsk",
+     "note": ""
+    },
+    {
+     "pantryId": "havregryn",
+     "quantity": 0.5,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "presets": [],
+   "shelves": {
+    "liquids": [
+     {
+      "shelf": "yoghurt",
+      "quantity": 2,
+      "unit": "dl",
+      "note": ""
+     }
+    ],
+    "mixins": [],
+    "toppings": []
+   }
+  },
+  "smoothie": {
+   "base": [],
+   "liquids": [
+    {
+     "pantryId": "mjolk",
+     "quantity": 2,
+     "unit": "dl",
+     "note": ""
+    },
+    {
+     "pantryId": "yoghurt",
+     "quantity": 1,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "mixins": [
+    {
+     "pantryId": "banan",
+     "quantity": 1,
+     "unit": "st",
+     "note": ""
+    },
+    {
+     "pantryId": "blabar",
+     "quantity": 1,
+     "unit": "dl",
+     "note": ""
+    }
+   ],
+   "toppings": [],
+   "presets": [],
+   "shelves": {
+    "liquids": [],
+    "mixins": [],
+    "toppings": []
+   }
+  },
+  "agg": {
+   "egg": {
+    "pantryId": "agg",
+    "quantity": 1,
+    "unit": "st",
+    "note": ""
+   },
+   "boiled": {
+    "toppings": [
+     {
+      "pantryId": "hardost",
+      "quantity": 10,
+      "unit": "g",
+      "note": ""
+     }
+    ]
+   },
+   "fried": {
+    "fat": {
+     "pantryId": "smor",
+     "quantity": 5,
+     "unit": "g",
+     "note": ""
+    },
+    "milk": {
+     "pantryId": "mjolk",
+     "quantity": 0.25,
+     "unit": "dl",
+     "note": ""
+    },
+    "fillings": [
+     {
+      "pantryId": "skinka",
+      "quantity": 20,
+      "unit": "g",
+      "note": ""
+     },
+     {
+      "pantryId": "spenat",
+      "quantity": 20,
+      "unit": "g",
+      "note": ""
+     }
+    ]
+   }
+  }
+ },
+ "found": [
+  {
+   "slug": "demo-pytt-i-panna",
+   "title": "Pytt i panna",
+   "description": "Tärnad potatis, lök och kött stekt knaprigt, med stekt ägg.",
+   "servings": 4,
+   "total_minutes": 40,
+   "cuisine": "Svenskt",
+   "tags": [
+    "husman"
+   ],
+   "source": "Exempelkokboken",
+   "difficulty": "Lätt",
+   "category": "Middag",
+   "ingredients": [
+    {
+     "raw_text": "Ingredienserna visas i den riktiga appen, från ReceptAPI.",
+     "group": null
+    }
+   ],
+   "steps": [
+    {
+     "text": "I den riktiga appen hämtas hela receptet. Här är det påhittat."
+    }
+   ]
+  },
+  {
+   "slug": "demo-linssoppa",
+   "title": "Röd linssoppa",
+   "description": "Len soppa på röda linser, morot och spiskummin.",
+   "servings": 4,
+   "total_minutes": 35,
+   "cuisine": "Mellanöstern",
+   "tags": [
+    "vegetariskt",
+    "soppa"
+   ],
+   "source": "Exempelkokboken",
+   "difficulty": "Lätt",
+   "category": "Middag",
+   "ingredients": [
+    {
+     "raw_text": "Ingredienserna visas i den riktiga appen, från ReceptAPI.",
+     "group": null
+    }
+   ],
+   "steps": [
+    {
+     "text": "I den riktiga appen hämtas hela receptet. Här är det påhittat."
+    }
+   ]
+  },
+  {
+   "slug": "demo-kycklingwok",
+   "title": "Kycklingwok med nudlar",
+   "description": "Snabb wok med kyckling, broccoli och soja.",
+   "servings": 2,
+   "total_minutes": 20,
+   "cuisine": "Asiatiskt",
+   "tags": [
+    "kyckling",
+    "asiatiskt"
+   ],
+   "source": "Exempelkokboken",
+   "difficulty": "Lätt",
+   "category": "Middag",
+   "ingredients": [
+    {
+     "raw_text": "Ingredienserna visas i den riktiga appen, från ReceptAPI.",
+     "group": null
+    }
+   ],
+   "steps": [
+    {
+     "text": "I den riktiga appen hämtas hela receptet. Här är det påhittat."
+    }
+   ]
+  },
+  {
+   "slug": "demo-kottbullar",
+   "title": "Köttbullar med potatismos",
+   "description": "Små köttbullar, gräddsås och lingon.",
+   "servings": 4,
+   "total_minutes": 50,
+   "cuisine": "Svenskt",
+   "tags": [
+    "husman",
+    "köttfärs"
+   ],
+   "source": "Exempelkokboken",
+   "difficulty": "Lätt",
+   "category": "Middag",
+   "ingredients": [
+    {
+     "raw_text": "Ingredienserna visas i den riktiga appen, från ReceptAPI.",
+     "group": null
+    }
+   ],
+   "steps": [
+    {
+     "text": "I den riktiga appen hämtas hela receptet. Här är det påhittat."
+    }
+   ]
+  },
+  {
+   "slug": "demo-fiskgratang",
+   "title": "Fiskgratäng med räkor",
+   "description": "Vit fisk i ugn med dill, räkor och potatismos.",
+   "servings": 4,
+   "total_minutes": 45,
+   "cuisine": "Svenskt",
+   "tags": [
+    "fisk",
+    "ugn"
+   ],
+   "source": "Exempelkokboken",
+   "difficulty": "Lätt",
+   "category": "Middag",
+   "ingredients": [
+    {
+     "raw_text": "Ingredienserna visas i den riktiga appen, från ReceptAPI.",
+     "group": null
+    }
+   ],
+   "steps": [
+    {
+     "text": "I den riktiga appen hämtas hela receptet. Här är det påhittat."
+    }
+   ]
+  },
+  {
+   "slug": "demo-chili",
+   "title": "Chili con carne",
+   "description": "Färs, bönor och tomat, kryddigt och mustigt.",
+   "servings": 4,
+   "total_minutes": 60,
+   "cuisine": "Tex-mex",
+   "tags": [
+    "köttfärs",
+    "tex-mex"
+   ],
+   "source": "Exempelkokboken",
+   "difficulty": "Lätt",
+   "category": "Middag",
+   "ingredients": [
+    {
+     "raw_text": "Ingredienserna visas i den riktiga appen, från ReceptAPI.",
+     "group": null
+    }
+   ],
+   "steps": [
+    {
+     "text": "I den riktiga appen hämtas hela receptet. Här är det påhittat."
+    }
+   ]
+  }
+ ]
+}
