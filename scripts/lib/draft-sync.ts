@@ -90,6 +90,8 @@ export function syncDraftFromRecipe(recipe: Recipe): boolean {
     servings: recipe.servings,
     ingredients: recipe.ingredients.map((ingredient) => toDraftItem(ingredient, pantryIds)),
     steps: recipe.steps,
+    // "Tillbehör att välja": add-recipe takes them from the draft, so they must follow edits too.
+    ...(recipe.toppings.length > 0 || 'toppings' in draft ? { toppings: recipe.toppings } : {}),
   }
 
   const serialized = `${JSON.stringify(next, null, 2)}\n`

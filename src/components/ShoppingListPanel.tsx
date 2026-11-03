@@ -35,7 +35,8 @@ export function ShoppingListPanel({ days, pantry }: Props) {
     void reload().catch(() => undefined)
   }, [])
 
-  const ticked = (key: string, atHome: boolean) => atHome !== flipped.has(key)
+  // Ticked by default unless usually at home; a click flips it from there.
+  const ticked = (key: string, atHome: boolean) => !atHome !== flipped.has(key)
   const toggle = (key: string) =>
     setFlipped((prev) => {
       const next = new Set(prev)
@@ -158,8 +159,13 @@ export function ShoppingListPanel({ days, pantry }: Props) {
                 }}
                 className="numerals w-32 shrink-0 border-0 border-b border-transparent bg-transparent font-sans text-[0.85rem] text-ink-soft placeholder:text-ink-faint/60 hover:border-rule focus:border-accent focus:outline-none"
               />
-              {x.image && (
-                <img src={imageSrc(x.image)} alt="" className="size-7 shrink-0 bg-white object-contain" />
+              {/* A saved ingredient added from Sortiment or Ingredienser carries no picture of its own: take its entry's. */}
+              {(x.image ?? pantry.find((p) => p.id === x.pantryId)?.image?.file) && (
+                <img
+                  src={imageSrc(x.image ?? pantry.find((p) => p.id === x.pantryId)!.image!.file)}
+                  alt=""
+                  className="size-7 shrink-0 rounded-[6px] bg-white object-contain"
+                />
               )}
               <span className="min-w-0 flex-1 font-sans text-[0.92rem] text-ink">{x.name}</span>
               <button

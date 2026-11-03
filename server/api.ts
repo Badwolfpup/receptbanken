@@ -80,6 +80,7 @@ import {
   slotLink,
 } from '../scripts/lib/katalog.ts'
 import { withProduct } from '../src/katalog.ts'
+import { overridesFor, resolveGrams } from '../src/units.ts'
 import { getRecipe as getRapiRecipe, requestsLeft, searchPage } from '../scripts/lib/receptapi.ts'
 import { z } from 'zod'
 import {
@@ -484,23 +485,34 @@ async function replaceEverywhere(req: Req, res: Res, id: string): Promise<void> 
 
   const uses = (row: { fdcDataType: string | null; fdcId: number | null }) =>
     row.fdcDataType === old.fdcDataType && row.fdcId === old.fdcId
-  const planned: { recipe: Recipe; ingredients: Recipe['ingredients'] }[] = []
+  const planned: { recipe: Recipe; ingredients: Recipe['ingredients']; toppings: Recipe['toppings'] }[] = []
   for (const file of readdirSync(RECIPES_DIR).filter((f) => f.endsWith('.json'))) {
     const recipe = RecipeSchema.parse(JSON.parse(readFileSync(join(RECIPES_DIR, file), 'utf8')))
-    if (!recipe.ingredients.some(uses)) continue
+    // The "Tillbehör att välja" chips name the ingredient by id; they move with the rows.
+    const offers = recipe.toppings.some((t) => t.pantryId === old.id)
+    if (!recipe.ingredients.some(uses) && !offers) continue
     const ingredients = recipe.ingredients.map((row) => (uses(row) ? withProduct(row, target) : row))
     const bad = ingredients.findIndex((row) => row === null)
     if (bad >= 0) {
       const row = recipe.ingredients[bad]!
       return fail(res, 400, `${target.name} går inte att räkna i ${row.unit} (${recipe.title}) — inget ändrades.`)
     }
-    planned.push({ recipe, ingredients: ingredients as Recipe['ingredients'] })
+    const toppings = recipe.toppings.map((t) => (t.pantryId === old.id ? { ...t, pantryId: target.id } : t))
+    for (const t of toppings) {
+      if (t.pantryId !== target.id) continue
+      try {
+        resolveGrams(t.quantity, t.unit, target.name, target.portions, overridesFor(target))
+      } catch {
+        return fail(res, 400, `${target.name} går inte att räkna i ${t.unit} (tillbehör i ${recipe.title}) — inget ändrades.`)
+      }
+    }
+    planned.push({ recipe, ingredients: ingredients as Recipe['ingredients'], toppings })
   }
 
   const changed: { id: string; title: string; before: number; after: number }[] = []
-  for (const { recipe, ingredients } of planned) {
+  for (const { recipe, ingredients, toppings } of planned) {
     const result = storeRecipe(
-      { ...recipe, ingredients, meta: { ...recipe.meta, verified: false, source: 'user-edited' } },
+      { ...recipe, ingredients, toppings, meta: { ...recipe.meta, verified: false, source: 'user-edited' } },
       recipe.id,
     )
     if ('issues' in result) return fail(res, 500, `${recipe.title}: ${result.issues[0]}`)
