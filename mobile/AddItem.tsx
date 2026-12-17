@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { CatalogShelf, Goods, PantryIngredient } from '../src/schema.ts'
 import { foodItems, goodsItems, ingredientItems, searchItems, type CatalogItem } from '../src/sortiment.ts'
+import { joinAmount, type Measure } from './amount.ts'
+import { MeasureButtons, NumberField } from './AmountField.tsx'
 import type { RecentExtra } from './extras.ts'
 
 type Props = {
@@ -22,11 +24,15 @@ const PREVIEW = 12
  * app's Sortiment ("glass" gives the whole glass shelf) — each with its picture,
  * so it lands in its aisle — or whatever was typed. Stays open for the next one.
  * Shelf products the user's Willys does not sell are left out; a line under the
- * hits offers them.
+ * hits offers them. The amount is optional: the number pad, with the measures under it.
  */
 export function AddItem({ pantry, shelves, goods, recent, image, onAdd, onClose }: Props) {
   const [query, setQuery] = useState('')
-  const [amount, setAmount] = useState('')
+  const [number, setNumber] = useState('')
+  const [measure, setMeasure] = useState<Measure>('st')
+  // Shown from the first tap in the field until something is added: hiding them when the field
+  // loses focus would move the hits under the finger.
+  const [measures, setMeasures] = useState(false)
   const [added, setAdded] = useState<string[]>([])
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const [everywhere, setEverywhere] = useState(false)
@@ -41,10 +47,12 @@ export function AddItem({ pantry, shelves, goods, recent, image, onAdd, onClose 
   const exact = groups.some((g) => g.items.some((it) => it.item.name.toLowerCase() === needle.toLowerCase()))
 
   const add = (item: RecentExtra) => {
-    onAdd(item, amount.trim() || undefined)
+    onAdd(item, joinAmount(number, measure))
     setAdded((prev) => [...prev, item.name])
     setQuery('')
-    setAmount('')
+    setNumber('')
+    setMeasure('st')
+    setMeasures(false)
     setOpen(new Set())
   }
 
@@ -93,14 +101,20 @@ export function AddItem({ pantry, shelves, goods, recent, image, onAdd, onClose 
             placeholder="Vad behöver du?"
             className="min-w-0 flex-1 border border-ink bg-raised px-3 py-2.5 font-sans text-[1rem] text-ink placeholder:text-ink-faint"
           />
-          <input
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+          <NumberField
+            value={number}
+            onChange={setNumber}
+            onFocus={() => setMeasures(true)}
             placeholder="Mängd"
-            aria-label="Mängd, valfritt"
-            className="w-24 shrink-0 border border-rule bg-raised px-3 py-2.5 font-sans text-[1rem] text-ink placeholder:text-ink-faint"
+            label="Mängd, valfritt"
+            className="numerals w-24 shrink-0 border border-rule bg-raised px-3 py-2.5 font-sans text-[1rem] text-ink placeholder:text-ink-faint"
           />
         </div>
+        {measures && (
+          <div className="mt-2">
+            <MeasureButtons value={measure} onChange={setMeasure} />
+          </div>
+        )}
 
         {!needle && recent.length > 0 && (
           <>

@@ -173,7 +173,7 @@ Sortiment and in the search; "Byt" still offers one shelf's products only.
 
 `mobile/` is a Capacitor Android app for the shop: the week, "har hemma" and the shopping list
 aisle by aisle, and a cooking mode with timers, synced with the PC over the home network (a second listener on port 8274; reads,
-plus the plan and the extra items, whose amount is changed in a box, `mobile/EditExtra.tsx`). Build with `npm run mobile:apk` (JDK 21 and the Android SDK);
+plus the plan and the extra items, whose amount is changed in a box, `mobile/EditExtra.tsx`, as a number and a measure button, `mobile/amount.ts`). Build with `npm run mobile:apk` (JDK 21 and the Android SDK);
 the APK is signed with a key in `~/.receptbanken-nyckel/` created once — back it up, never put it
 in the repo. A ready APK may be attached to the repo's Releases. The phone asks for the PC's
 address the first time; the PC needs a firewall rule for port 8274 on the private network, which
