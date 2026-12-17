@@ -330,8 +330,12 @@ const AppInstaller = registerPlugin<{ install(options: { path: string }): Promis
   'AppInstaller',
 )
 
-/** This app's own versionCode, as Android has it installed. */
-export const installedVersion = async (): Promise<number> => Number((await NativeApp.getInfo()).build)
+/** This app's own versionCode, as Android has it installed; null in a browser, where the shared build is tried out. */
+export const installedVersion = (): Promise<number | null> =>
+  NativeApp.getInfo().then(
+    (info) => Number(info.build),
+    () => null,
+  )
 
 /** The newest APK on the PC, or null when none is built. */
 export async function latestApp(address: string): Promise<AppVersion | null> {

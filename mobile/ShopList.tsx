@@ -5,7 +5,7 @@ import { aisleList, aisleOf, byAisle } from './aisles.ts'
 import { keepScreenOn } from './store.ts'
 import { lineRef, type ShopLine } from './extras.ts'
 import { SHOPS, type Shop } from './stores.ts'
-import { ShopLogos } from './ShopLogos.tsx'
+import { ShopLogo, ShopLogos } from './ShopLogos.tsx'
 import { Leftovers } from './Leftovers.tsx'
 
 type Props = {
@@ -121,7 +121,7 @@ export function ShopList({ lines, pantry, shop, shopsOf, onShop, aisles, ownAisl
                 onClick={() => onShop(s.id)}
                 className={`flex size-12 items-center justify-center border-2 bg-white ${shop === s.id ? 'border-ink' : 'border-transparent opacity-45'}`}
               >
-                <img src={image(s.logo)} alt={s.name} className="size-10 object-contain font-sans text-[0.6rem]" />
+                <ShopLogo shop={s.id} image={image} className="size-10" />
               </button>
             ))}
           </div>
