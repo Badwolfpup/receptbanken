@@ -55,6 +55,7 @@ import { RecipeSheet, type SheetDay } from './RecipeSheet.tsx'
 import { HomeList } from './HomeList.tsx'
 import { ShopList } from './ShopList.tsx'
 import { AddItem } from './AddItem.tsx'
+import { EditExtra } from './EditExtra.tsx'
 import { CookMode } from './CookMode.tsx'
 import { cookSteps, cookingOver, startCooking, type Cooking } from './cooking.ts'
 import { cancelRing } from './timers.ts'
@@ -62,7 +63,9 @@ import {
   applyExtraOps,
   extraKey,
   extraLines,
+  isFreeText,
   queueExtraOp,
+  renameAisle,
   withRecent,
   type Extra,
   type ExtraOp,
@@ -123,6 +126,8 @@ export function App() {
   const [extraQueue, setExtraQueue] = useState<ExtraOp[]>([])
   const [recentExtras, setRecentExtras] = useState<RecentExtra[]>([])
   const [adding, setAdding] = useState(false)
+  /** The extra vara open in "Ändra vara", by id. */
+  const [editing, setEditing] = useState<string | null>(null)
   const [browse, setBrowse] = useState<{ target: string | null } | null>(null)
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [showHome, setShowHome] = useState(false)
@@ -413,6 +418,7 @@ export function App() {
   const backRef = useRef<() => void>(() => {})
   backRef.current = () => {
     if (cookOpen) cookHome()
+    else if (editedExtra) setEditing(null)
     else if (adding) setAdding(false)
     else if (sheet) setSheet(null)
     else if (showShop) setShowShop(false)
@@ -517,6 +523,25 @@ export function App() {
   const addExtra = (item: RecentExtra, amount: string | undefined) => {
     changeExtra({ id: newId(), kind: 'put', item: { ...item, id: newId(), ...(amount ? { amount } : {}) } })
     const recent = withRecent(recentExtras, item)
+    setRecentExtras(recent)
+    void saveRecentExtras(recent)
+  }
+  const editedExtra = extras.find((x) => x.id === editing)
+  /** "Ändra vara": the same item with another amount; a free-text one may get another name too. */
+  const saveExtra = (extra: Extra, name: string, amount: string | undefined) => {
+    setEditing(null)
+    if (name === extra.name && amount === extra.amount) return
+    const { amount: _, ...rest } = extra
+    changeExtra({ id: newId(), kind: 'put', item: { ...rest, name, ...(amount ? { amount } : {}) } })
+    if (name === extra.name) return
+    // What is kept under the old name follows: the aisle in each store and the quick chip.
+    const willys = renameAisle(ownAisles, extra.name, name)
+    setOwnAisles(willys)
+    void saveOwnAisles(willys)
+    const citygross = renameAisle(ownAislesCitygross, extra.name, name)
+    setOwnAislesCitygross(citygross)
+    void saveOwnAislesCitygross(citygross)
+    const recent = withRecent(recentExtras.filter((r) => !(isFreeText(r) && r.name === extra.name)), { name })
     setRecentExtras(recent)
     void saveRecentExtras(recent)
   }
@@ -730,6 +755,7 @@ export function App() {
               onOpenSomeday={(recipeId) => setSheet({ recipeId, current: 'someday', suggested: null })}
               onAdd={() => setBrowse({ target: null })}
               onAddItem={() => setAdding(true)}
+              onEditItem={setEditing}
               onRemoveItem={removeExtra}
             />
           </div>
@@ -840,6 +866,7 @@ export function App() {
             }
           }}
           onAdd={() => setAdding(true)}
+          onEdit={(key) => setEditing(extras.find((x) => extraKey(x) === key)?.id ?? null)}
           onDone={finishTrip}
           onClose={() => setShowShop(false)}
         />
@@ -854,6 +881,15 @@ export function App() {
           image={image}
           onAdd={addExtra}
           onClose={() => setAdding(false)}
+        />
+      )}
+
+      {editedExtra && (
+        <EditExtra
+          key={editedExtra.id}
+          extra={editedExtra}
+          onSave={(name, amount) => saveExtra(editedExtra, name, amount)}
+          onCancel={() => setEditing(null)}
         />
       )}
 

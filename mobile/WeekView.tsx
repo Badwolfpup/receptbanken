@@ -25,6 +25,7 @@ type Props = {
   onOpenSomeday: (recipeId: string) => void
   onAdd: () => void
   onAddItem: () => void
+  onEditItem: (id: string) => void
   onRemoveItem: (id: string) => void
 }
 
@@ -174,16 +175,21 @@ export function WeekView(props: Props) {
       )}
       <ul>
         {extras.map((extra) => (
-          <li key={extra.id} className="flex items-center gap-3 border-b border-rule py-2.5">
-            <span className="min-w-0 flex-1 font-sans text-[0.95rem] text-ink">
+          <li key={extra.id} className="flex items-center gap-3 border-b border-rule">
+            <button
+              type="button"
+              onClick={() => props.onEditItem(extra.id)}
+              aria-label={`Ändra ${[extra.amount, extra.name].filter(Boolean).join(' ')}`}
+              className="min-w-0 flex-1 py-3 text-left font-sans text-[0.95rem] text-ink"
+            >
               {extra.amount && <span className="numerals font-semibold">{extra.amount} </span>}
               {extra.name}
-            </span>
+            </button>
             <button
               type="button"
               onClick={() => props.onRemoveItem(extra.id)}
               aria-label={`Ta bort ${extra.name}`}
-              className="shrink-0 px-2 font-sans text-[1.2rem] text-ink-faint"
+              className="shrink-0 px-3 py-2 font-sans text-[1.2rem] text-ink-faint"
             >
               ×
             </button>

@@ -56,9 +56,19 @@ export type ShopLine = ShoppingLine & {
   vara?: true
 }
 
+const nameRef = (name: string) => `n:${name.trim().toLowerCase()}`
+
 /** What a line's aisle correction is kept under: the saved ingredient, or the name, so it sticks. */
-export const lineRef = (line: ShopLine): string =>
-  line.extra ? (line.pantryId ?? `n:${line.name.trim().toLowerCase()}`) : line.key
+export const lineRef = (line: ShopLine): string => (line.extra ? (line.pantryId ?? nameRef(line.name)) : line.key)
+
+/** An extra typed in by hand, not chosen from the saved ingredients, the shelves or the varor. */
+export const isFreeText = (item: ExtraItem) => !item.pantryId && !item.shelf && !item.aisle
+
+/** The corrected aisles after a free-text extra changed its name: the new name keeps the old one's. */
+export function renameAisle(own: Readonly<Record<string, string>>, from: string, to: string): Record<string, string> {
+  const aisle = own[nameRef(from)]
+  return aisle && !own[nameRef(to)] ? { ...own, [nameRef(to)]: aisle } : { ...own }
+}
 
 export const extraKey = (extra: Extra) => `x:${extra.id}`
 

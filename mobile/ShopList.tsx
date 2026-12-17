@@ -25,10 +25,14 @@ type Props = {
   /** A corrected aisle, keyed by lineRef. */
   onAisle: (ref: string, aisle: string) => void
   onAdd: () => void
+  /** Change an extra vara's amount (or its name, if typed in), by the line's key. */
+  onEdit: (key: string) => void
   /** End the trip; `keep` are the lines not in the basket to buy another time. */
   onDone: (keep: ShopLine[]) => void
   onClose: () => void
 }
+
+const SIDE_BUTTON = 'px-2 py-3 text-right font-sans text-[0.68rem] tracking-[0.1em] text-ink-faint uppercase'
 
 /**
  * Handla (steg 4): what is left to buy, aisle by aisle in the order the user walks
@@ -37,7 +41,7 @@ type Props = {
  * screen stays on while this is open. "Klar med handlingen" ends the trip — through "Inte i
  * korgen" (Leftovers.tsx) when anything is left, so nothing unticked is deleted unasked.
  */
-export function ShopList({ lines, pantry, shop, shopsOf, onShop, aisles, ownAisles, basket, image, onBasket, onAisle, onAdd, onDone, onClose }: Props) {
+export function ShopList({ lines, pantry, shop, shopsOf, onShop, aisles, ownAisles, basket, image, onBasket, onAisle, onAdd, onEdit, onDone, onClose }: Props) {
   const [moving, setMoving] = useState<ShopLine | null>(null)
   const [leftovers, setLeftovers] = useState(false)
 
@@ -85,13 +89,16 @@ export function ShopList({ lines, pantry, shop, shopsOf, onShop, aisles, ownAisl
           </span>
         </button>
         {!checked && (
-          <button
-            type="button"
-            onClick={() => setMoving(line)}
-            className="shrink-0 px-2 py-3 font-sans text-[0.68rem] tracking-[0.1em] text-ink-faint uppercase"
-          >
-            Gång
-          </button>
+          <div className="flex shrink-0 flex-col">
+            {line.extra && (
+              <button type="button" onClick={() => onEdit(line.key)} aria-label={`Ändra ${line.name}`} className={SIDE_BUTTON}>
+                Ändra
+              </button>
+            )}
+            <button type="button" onClick={() => setMoving(line)} className={SIDE_BUTTON}>
+              Gång
+            </button>
+          </div>
         )}
       </li>
     )
