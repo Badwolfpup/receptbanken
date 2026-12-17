@@ -447,6 +447,16 @@ export const ShoppingExtrasSchema = z.object({
   items: z.array(ShoppingExtraSchema),
 })
 
+/** Önskade varor (data/onskade-varor.json, src/wanted.ts): the extra varor typed in by hand, kept. */
+export const WantedSchema = z.object({
+  schemaVersion: z.literal(1),
+  /** One per extra added, by the extra's id, so adding it again counts again. */
+  added: z.array(z.object({ id: z.string(), name: z.string().min(1), date: z.string() })),
+  /** Dealt with: fetched, already there, or not wanted. */
+  done: z.array(z.object({ name: z.string().min(1), date: z.string(), note: z.string() })),
+})
+export type Wanted = z.infer<typeof WantedSchema>
+
 /**
  * What the user's own Willys does not sell (data/butik.json, scripts/butik.ts,
  * 2026-10-30): the shelf products and saved ingredients its web assortment lacks.

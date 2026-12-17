@@ -1,6 +1,6 @@
 import type { PantryIngredient, ShoppingExtra } from '../src/schema.ts'
 import type { ShoppingLine } from '../src/shoppingList.ts'
-import type { ExtraItem } from '../src/sortiment.ts'
+import { isFreeText, type ExtraItem } from '../src/sortiment.ts'
 
 /**
  * Extra varor on the phone (2026-10-30, the user): things to buy that no recipe
@@ -16,9 +16,13 @@ export type ExtraOp = { id: string } & ({ kind: 'put'; item: Extra } | { kind: '
 
 const opItem = (op: ExtraOp) => (op.kind === 'put' ? op.item.id : op.itemId)
 
-/** The queue with this change added; an older change to the same item is dropped. */
+/**
+ * The queue with this change added; an older change to the same item is dropped — except
+ * free text added and removed before the PC was reached: that is sent too, so the PC can
+ * note it as a wanted vara (src/wanted.ts).
+ */
 export const queueExtraOp = (ops: readonly ExtraOp[], op: ExtraOp): ExtraOp[] => [
-  ...ops.filter((o) => opItem(o) !== opItem(op)),
+  ...ops.filter((o) => opItem(o) !== opItem(op) || (op.kind === 'delete' && o.kind === 'put' && isFreeText(o.item))),
   op,
 ]
 
@@ -60,9 +64,6 @@ const nameRef = (name: string) => `n:${name.trim().toLowerCase()}`
 
 /** What a line's aisle correction is kept under: the saved ingredient, or the name, so it sticks. */
 export const lineRef = (line: ShopLine): string => (line.extra ? (line.pantryId ?? nameRef(line.name)) : line.key)
-
-/** An extra typed in by hand, not chosen from the saved ingredients, the shelves or the varor. */
-export const isFreeText = (item: ExtraItem) => !item.pantryId && !item.shelf && !item.aisle
 
 /** The corrected aisles after a free-text extra changed its name: the new name keeps the old one's. */
 export function renameAisle(own: Readonly<Record<string, string>>, from: string, to: string): Record<string, string> {

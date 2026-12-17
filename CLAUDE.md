@@ -160,6 +160,12 @@ The Frukost tab is calculators over `data/frukost.json` (gröt, smörgås, overn
 chiapudding, fil & yoghurt, ägg, smoothie): saved-ingredient ids with an amount per sandwich, jar or
 bowl. A new bank has none; set it up with the user from what they eat, then `npm run validate`.
 
+## What to fetch next
+
+Extra items typed by hand on the shopping list are kept in `data/onskade-varor.json` (`src/wanted.ts`), bought or not:
+they show what the assortment lacks. `npx tsx scripts/onskade.ts` lists them; propose a shelf or a vara for each, fetch
+after a yes, then `npx tsx scripts/onskade.ts klar "<name>" "<what it became>"`.
+
 ## Phone app (optional)
 
 `mobile/` is a Capacitor Android app for the shop: the week, "har hemma" and the shopping list

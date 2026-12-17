@@ -28,5 +28,7 @@ export const STORE_LOGOS = ['butiker/willys.png', 'butiker/citygross.png']
 export const GOODS_PATH = join(DATA_DIR, 'varor.json')
 /** Extra varor on the shopping list, shared by the web app and the phone. */
 export const EXTRAS_PATH = join(DATA_DIR, 'inkopslista.json')
+/** Every extra vara ever typed in by hand: what the assortment lacks (src/wanted.ts). */
+export const WANTED_PATH = join(DATA_DIR, 'onskade-varor.json')
 /** What the user's own Willys does not sell, from scripts/butik.ts. */
 export const STORE_PATH = join(DATA_DIR, 'butik.json')

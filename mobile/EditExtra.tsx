@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { isFreeText, type Extra } from './extras.ts'
+import { isFreeText } from '../src/sortiment.ts'
+import type { Extra } from './extras.ts'
 
 type Props = {
   extra: Extra

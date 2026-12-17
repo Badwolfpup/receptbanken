@@ -74,6 +74,7 @@ import {
 } from '../scripts/lib/paths.ts'
 import { loadPantry, savePantryEntry } from '../scripts/lib/pantry.ts'
 import { loadParts, savePart } from '../scripts/lib/parts.ts'
+import { readWanted, writeWanted } from '../scripts/lib/wanted.ts'
 import { syncDraftFromRecipe } from '../scripts/lib/draft-sync.ts'
 import {
   SLOTS,
@@ -87,6 +88,7 @@ import {
   slotLink,
 } from '../scripts/lib/katalog.ts'
 import { withProduct } from '../src/katalog.ts'
+import { noteWanted } from '../src/wanted.ts'
 import { normalizeUnit, overridesFor, resolveGrams, MASS_TO_GRAMS } from '../src/units.ts'
 import { getRecipe as getRapiRecipe, requestsLeft, searchPage } from '../scripts/lib/receptapi.ts'
 import { z } from 'zod'
@@ -307,6 +309,13 @@ async function putExtra(req: Req, res: Res): Promise<void> {
     ? items.map((x) => (x.id === parsed.data.id ? parsed.data : x))
     : [...items, parsed.data]
   writeExtras(next)
+  // Typed in by hand: kept as a wanted vara. The list itself is saved whatever happens here.
+  try {
+    const wanted = noteWanted(readWanted(), parsed.data, new Date().toLocaleDateString('sv-SE'))
+    if (wanted) writeWanted(wanted)
+  } catch (e) {
+    console.error('Önskade varor kunde inte sparas:', e)
+  }
   sendJson(res, 200, { extras: next })
 }
 

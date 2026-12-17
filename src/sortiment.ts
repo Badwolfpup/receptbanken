@@ -26,6 +26,9 @@ const fold = (value: string): string =>
 /** What an extra on the list is made from: everything but its id and amount. */
 export type ExtraItem = Omit<ShoppingExtra, 'id' | 'amount'>
 
+/** An extra typed in by hand, not chosen from the saved ingredients, the shelves or the varor. */
+export const isFreeText = (item: ExtraItem) => !item.pantryId && !item.shelf && !item.aisle
+
 export type CatalogItem = {
   key: string
   item: ExtraItem

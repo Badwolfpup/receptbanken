@@ -4,6 +4,7 @@ import { MEALS, withMeal, type Meal, type PlanEntry } from '../src/schema.ts'
 import type { Method } from '../src/method.ts'
 import { formatAmounts, shoppingList, type ShoppingDay } from '../src/shoppingList.ts'
 import { sideNote, withSide } from '../src/serving.ts'
+import { isFreeText } from '../src/sortiment.ts'
 import { WEEKDAYS, dateLabel, fromIso, isoLocal, tonightDate, windowDays } from '../src/planDays.ts'
 import {
   BUILT_IN_IMAGES,
@@ -63,7 +64,6 @@ import {
   applyExtraOps,
   extraKey,
   extraLines,
-  isFreeText,
   queueExtraOp,
   renameAisle,
   withRecent,
