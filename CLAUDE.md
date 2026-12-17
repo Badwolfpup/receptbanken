@@ -166,6 +166,9 @@ Extra items typed by hand on the shopping list are kept in `data/onskade-varor.j
 they show what the assortment lacks. `npx tsx scripts/onskade.ts` lists them; propose a shelf or a vara for each, fetch
 after a yes, then `npx tsx scripts/onskade.ts klar "<name>" "<what it became>"`.
 
+`department` ("Bakning", "Pålägg") on a shelf, a vara or a saved ingredient gathers them under one heading in
+Sortiment and in the search; "Byt" still offers one shelf's products only.
+
 ## Phone app (optional)
 
 `mobile/` is a Capacitor Android app for the shop: the week, "har hemma" and the shopping list

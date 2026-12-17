@@ -255,6 +255,8 @@ export async function resolveIntoPantry(
     per100g: existing?.edibleShare ? scaleToGrams(food.per100g, existing.edibleShare * 100) : food.per100g,
     ...(existing?.edibleShare ? { edibleShare: existing.edibleShare } : {}),
     ...(existing?.unitGrams ? { unitGrams: existing.unitGrams } : {}),
+    ...(existing?.titleName ? { titleName: existing.titleName } : {}),
+    ...(existing?.department ? { department: existing.department } : {}),
     portions,
     units: options.units ?? existing?.units ?? [],
     defaultQuantity: options.defaultQuantity ?? existing?.defaultQuantity ?? 100,

@@ -411,6 +411,8 @@ export const GoodsSchema = z.object({
       /** What to search Willys for when it differs from the name. */
       query: z.string().optional(),
       aisle: SlugSchema,
+      /** Sortiment's heading when it is not Hem och hygien: "Bakning" (see CatalogShelf.department). */
+      department: z.string().min(1).optional(),
       /** Under data/images/, set by `scripts/varor.ts bilder`. */
       image: z.string().optional(),
       /** The product the picture shows, for the record. */
@@ -589,6 +591,12 @@ export const CatalogShelfSchema = z.object({
    */
   group: SlugSchema.optional(),
   tab: z.string().min(1).optional(),
+  /**
+   * The heading the shelf stands under in Sortiment (the user, 2026-12-17): "Bakning" holds
+   * socker, mjöl, mandel, choklad…, "Pålägg" skinka and kalkon. Only for finding things:
+   * Byt still offers one shelf's products, since flour does not stand in for sugar.
+   */
+  department: z.string().min(1).optional(),
 })
 export type CatalogShelf = z.infer<typeof CatalogShelfSchema>
 
@@ -1043,6 +1051,8 @@ export const PantryIngredientSchema = z.object({
    * one word (src/title.ts): swapping it in a recipe swaps the word in the title.
    */
   titleName: z.string().min(1).optional(),
+  /** Sortiment's heading for one on no shelf ("Bakning" for torrjäst); see CatalogShelf.department. */
+  department: z.string().min(1).optional(),
 
   image: ImageSchema.nullable().default(null),
   notes: z.string().default(''),

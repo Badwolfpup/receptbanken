@@ -26,7 +26,7 @@ if (command === 'klar') {
 } else {
   const pantry = jsonIn(join(DATA_DIR, 'ingredients')).map((x) => PantryIngredientSchema.parse(x))
   const shelves = jsonIn(KATALOG_DIR).map((x) => CatalogShelfSchema.parse(x))
-  const items = [...ingredientItems(pantry), ...goodsItems(GoodsSchema.parse(json(GOODS_PATH)).goods), ...foodItems(shelves, pantry)]
+  const items = [...ingredientItems(pantry, shelves), ...goodsItems(GoodsSchema.parse(json(GOODS_PATH)).goods), ...foodItems(shelves, pantry)]
   const open = openWanted(wanted)
   if (open.length === 0) console.log('Inget nytt på listan.')
   for (const w of open) {

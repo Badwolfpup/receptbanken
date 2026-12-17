@@ -33,7 +33,9 @@ export function SortimentView({ pantry }: Props) {
   /** Show the shelf products the user's store does not sell too. */
   const [everywhere, setEverywhere] = useState(false)
   const [query, setQuery] = useState('')
+  /** The chip chosen (a shelf, a department or Övrigt), and the shelf within a department. */
   const [shelf, setShelf] = useState<string | null>(null)
+  const [part, setPart] = useState<string | null>(null)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   /** The Märke and Egenskaper chips chosen, for the shelf named by `key`. */
@@ -49,33 +51,56 @@ export function SortimentView({ pantry }: Props) {
     loadGoods().then(setGoods, (e: Error) => setError(e.message))
   }, [])
 
-  const allFood = useMemo(() => sortimentFood(shelves, pantry), [shelves, pantry])
+  // Varor with a department of their own (bakpulver under Bakning) are food; the rest Hem och hygien.
+  const allGoods = useMemo(() => goodsItems(goods), [goods])
+  const allFood = useMemo(
+    () => [...sortimentFood(shelves, pantry), ...allGoods.filter((it) => it.department)],
+    [shelves, pantry, allGoods],
+  )
   const food = useMemo(() => (everywhere ? allFood : allFood.filter((it) => !it.elsewhere)), [allFood, everywhere])
   const elsewhere = allFood.filter((it) => it.elsewhere)
-  const home = useMemo(() => goodsItems(goods), [goods])
+  const home = useMemo(() => allGoods.filter((it) => !it.department), [allGoods])
   const items = tab === 'mat' ? food : home
 
-  /** Shelf names with how many products each brings, alphabetical. */
+  /** Shelf names with how many products each brings, alphabetical, a department's together (its loose things first). */
   const groupCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const it of food) counts.set(it.group, (counts.get(it.group) ?? 0) + 1)
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'sv'))
+    const counts = new Map<string, { name: string; count: number; department?: string }>()
+    for (const it of food) {
+      const at = counts.get(it.group)
+      if (at) at.count++
+      else counts.set(it.group, { name: it.group, count: 1, ...(it.department ? { department: it.department } : {}) })
+    }
+    return [...counts.values()].sort(
+      (a, b) =>
+        (a.department ?? a.name).localeCompare(b.department ?? b.name, 'sv') ||
+        Number(b.name === b.department) - Number(a.name === a.department) ||
+        a.name.localeCompare(b.name, 'sv'),
+    )
   }, [food])
-  // The small shelves (fisksås, citronsaft) share one chip, so the row stays readable.
-  const small = (count: number) => count <= SMALL_SHELF
+  // A department (Bakning) is one chip, and the small shelves (fisksås, citronsaft) share one, so the row stays readable.
+  const small = (g: { count: number; department?: string }) => !g.department && g.count <= SMALL_SHELF
   const chips = useMemo(() => {
-    const other = groupCounts.filter(([, n]) => small(n))
-    const big = groupCounts.filter(([, n]) => !small(n))
-    return other.length > 0 ? [...big, [OTHER, other.reduce((sum, [, n]) => sum + n, 0)] as const] : big
+    const counts = new Map<string, number>()
+    for (const g of groupCounts) {
+      const name = g.department ?? g.name
+      if (!small(g)) counts.set(name, (counts.get(name) ?? 0) + g.count)
+    }
+    const other = groupCounts.filter(small).reduce((sum, g) => sum + g.count, 0)
+    return other > 0 ? [...counts, [OTHER, other] as const] : [...counts]
   }, [groupCounts])
+  const inView = groupCounts.filter(
+    (g) => !shelf || shelf === (g.department ?? g.name) || (shelf === OTHER && small(g)),
+  )
+  /** The chosen department's shelves, as a second row of chips. */
+  const parts = shelf && inView.some((g) => g.department === shelf) ? inView : []
 
   const found: { group: string; items: CatalogItem[] }[] = query.trim()
     ? searchItems(items, query)
     : tab === 'hem'
       ? [{ group: 'Hem och hygien', items: [...home].sort((a, b) => a.item.name.localeCompare(b.item.name, 'sv')) }]
-      : groupCounts
-          .filter(([name, n]) => !shelf || name === shelf || (shelf === OTHER && small(n)))
-          .map(([name]) => ({
+      : inView
+          .filter((g) => !part || g.name === part)
+          .map(({ name }) => ({
             group: name,
             items: food.filter((it) => it.group === name).sort((a, b) => a.item.name.localeCompare(b.item.name, 'sv')),
           }))
@@ -126,12 +151,27 @@ export function SortimentView({ pantry }: Props) {
       onClick={() => {
         setTab(id)
         setShelf(null)
+        setPart(null)
       }}
       className={`rounded-full px-4 py-1.5 font-sans text-[0.95rem] ${
         tab === id ? 'bg-accent font-semibold text-paper' : 'text-ink-soft hover:bg-sunk hover:text-ink'
       }`}
     >
       {label} <span className="numerals text-[0.85rem] opacity-70">{count}</span>
+    </button>
+  )
+
+  const chip = (name: string, count: number, on: boolean, onClick: () => void) => (
+    <button
+      key={name}
+      type="button"
+      onClick={onClick}
+      className={`border px-2.5 py-1 font-sans text-[0.85rem] transition-colors ${
+        on ? 'border-accent bg-accent text-paper' : 'border-rule text-ink-soft hover:border-ink-soft hover:text-ink'
+      }`}
+    >
+      {name}
+      <span className="ml-1.5 opacity-55">{count}</span>
     </button>
   )
 
@@ -168,21 +208,21 @@ export function SortimentView({ pantry }: Props) {
 
       {tab === 'mat' && !query.trim() && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {chips.map(([name, count]) => (
-            <button
-              key={name}
-              type="button"
-              onClick={() => setShelf(shelf === name ? null : name)}
-              className={`border px-2.5 py-1 font-sans text-[0.85rem] transition-colors ${
-                shelf === name
-                  ? 'border-accent bg-accent text-paper'
-                  : 'border-rule text-ink-soft hover:border-ink-soft hover:text-ink'
-              }`}
-            >
-              {name}
-              <span className="ml-1.5 opacity-55">{count}</span>
-            </button>
-          ))}
+          {chips.map(([name, count]) =>
+            chip(name, count, shelf === name, () => {
+              setShelf(shelf === name ? null : name)
+              setPart(null)
+            }),
+          )}
+        </div>
+      )}
+
+      {tab === 'mat' && !query.trim() && parts.length > 1 && (
+        <div className="mt-4 flex flex-wrap items-baseline gap-2">
+          <span className="w-24 shrink-0 font-sans text-[0.8rem] text-ink-faint">{shelf}</span>
+          {parts.map((g) =>
+            chip(g.name === shelf ? 'Blandat' : g.name, g.count, part === g.name, () => setPart(part === g.name ? null : g.name)),
+          )}
         </div>
       )}
 
@@ -201,28 +241,14 @@ export function SortimentView({ pantry }: Props) {
             <div key={kind} className="mt-4 flex flex-wrap items-baseline gap-2">
               <span className="w-24 shrink-0 font-sans text-[0.8rem] text-ink-faint">{label}</span>
               {[...list, ...[...chosen].filter((v) => !list.some(([n]) => n === v)).map((v) => [v, 0] as const)].map(
-                ([name, count]) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => toggle(kind, name)}
-                    className={`border px-2.5 py-1 font-sans text-[0.85rem] transition-colors ${
-                      chosen.has(name)
-                        ? 'border-accent bg-accent text-paper'
-                        : 'border-rule text-ink-soft hover:border-ink-soft hover:text-ink'
-                    }`}
-                  >
-                    {name}
-                    <span className="ml-1.5 opacity-55">{count}</span>
-                  </button>
-                ),
+                ([name, count]) => chip(name, count, chosen.has(name), () => toggle(kind, name)),
               )}
             </div>
           ) : null,
         )}
 
       {groups.map(({ group, items: found }) => {
-        const all = open.has(group) || shelf === group || tab === 'hem' || query.trim() !== ''
+        const all = open.has(group) || (part ?? shelf) === group || tab === 'hem' || query.trim() !== ''
         const shown = all ? found : found.slice(0, PREVIEW)
         return (
           <section key={group} className="mt-8">

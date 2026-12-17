@@ -37,9 +37,11 @@ export type CatalogItem = {
   detail?: string
   /** The heading it is listed under: its shelf, a category, "Dina ingredienser" (the phone) or "Hem och hygien". */
   group: string
+  /** The heading over the group: "Bakning" over Choklad, Mandel… (CatalogShelf.department). */
+  department?: string
   /** Folded text a search word must be found in: name, brand, labels. */
   text: string
-  /** Folded shelf name and id: a word found here brings the whole group. */
+  /** Folded shelf name, id and department: a word found here brings the whole group. */
   groupText: string
   /** A shelf product's brand, for the Märke chips. */
   brand?: string
@@ -48,6 +50,9 @@ export type CatalogItem = {
   /** The user's store, when it does not sell this (data/butik.json): hidden unless asked for. */
   elsewhere?: string
 }
+
+const shelfText = (shelf: CatalogShelf) => fold(`${shelf.name} ${shelf.id} ${shelf.department ?? ''}`)
+const inDepartment = (department: string | undefined) => (department ? { department } : {})
 
 const willysId = (code: string) => code.replace(/_[A-Z]+$/, '')
 
@@ -87,8 +92,9 @@ function productItem(shelf: CatalogShelf, p: ShelfProduct): CatalogItem {
     picture: p.image ? { file: p.image, packshot: true } : null,
     ...(p.size ? { detail: p.size } : {}),
     group: shelf.name,
+    ...inDepartment(shelf.department),
     text: fold([name, ...Object.values(p.labels).filter((v) => typeof v === 'string')].join(' ')),
-    groupText: fold(`${shelf.name} ${shelf.id}`),
+    groupText: shelfText(shelf),
     ...(p.brand ? { brand: p.brand } : {}),
     tags: shelfTags(p.labels),
     ...(p.elsewhere ? { elsewhere: p.elsewhere } : {}),
@@ -160,39 +166,53 @@ export function sortimentFood(shelves: readonly CatalogShelf[], pantry: readonly
       const mine = pantry.find((p) => p.id === id)
       if (!mine || placed.has(mine.id)) continue
       placed.add(mine.id)
-      out.push(ingredientItem(mine, shelf.name, fold(`${shelf.name} ${shelf.id}`)))
+      out.push({ ...ingredientItem(mine, shelf.name, shelfText(shelf)), ...inDepartment(shelf.department) })
     }
   }
   for (const p of pantry) {
     // Water is never bought.
     if (placed.has(p.id) || p.id === 'vatten') continue
-    const group = p.category.charAt(0).toUpperCase() + p.category.slice(1)
-    out.push(ingredientItem(p, group, fold(p.category)))
+    const group = p.department ?? p.category.charAt(0).toUpperCase() + p.category.slice(1)
+    out.push({ ...ingredientItem(p, group, fold(group)), ...inDepartment(p.department) })
   }
   return out
 }
 
-/** The varor without a brand that matters (data/varor.json). */
+/**
+ * The varor without a brand that matters (data/varor.json). One with a department (bakpulver)
+ * carries it as its category too, so a store with an aisle for it places it there.
+ */
 export const goodsItems = (goods: Goods['goods']): CatalogItem[] =>
   goods.map((g) => ({
     key: `vara:${g.id}`,
-    item: { name: g.name, aisle: g.aisle, ...(g.image ? { image: g.image } : {}) },
+    item: {
+      name: g.name,
+      aisle: g.aisle,
+      ...(g.department ? { category: g.department.toLowerCase() } : {}),
+      ...(g.image ? { image: g.image } : {}),
+    },
     picture: g.image ? { file: g.image, packshot: true } : null,
-    group: 'Hem och hygien',
+    group: g.department ?? 'Hem och hygien',
+    ...inDepartment(g.department),
     text: fold(`${g.name} ${g.query ?? ''}`),
-    groupText: fold('hem och hygien'),
+    groupText: fold(g.department ?? 'hem och hygien'),
   }))
 
-/** The saved ingredients as one group, first in the phone's search ("Lägg till vara"). */
-export const ingredientItems = (pantry: readonly PantryIngredient[]): CatalogItem[] =>
-  pantry.map((p) => ({
-    key: `ingrediens:${p.id}`,
-    item: { name: p.name, pantryId: p.id },
-    picture: p.image ? { file: p.image.file, packshot: p.image.source === 'willys' } : null,
-    group: 'Dina ingredienser',
-    text: fold([p.name, ...p.aliases].join(' ')),
-    groupText: '',
-  }))
+/**
+ * The saved ingredients as one group, first in the phone's search ("Lägg till vara"). One in a
+ * department, its own or its shelf's, is found by it: "bakning" gives strösocker too.
+ */
+export function ingredientItems(pantry: readonly PantryIngredient[], shelves: readonly CatalogShelf[]): CatalogItem[] {
+  const departments = shelves.filter((s) => s.department)
+  return pantry.map((p) => {
+    const shelf = departments.find(
+      (s) =>
+        s.appliesTo.includes(p.id) ||
+        (p.fdcDataType === 'Willys' && s.products.some((product) => willysId(product.code) === String(p.fdcId))),
+    )
+    return ingredientItem(p, 'Dina ingredienser', fold(p.department ?? shelf?.department ?? ''))
+  })
+}
 
 /**
  * The items a query finds, grouped under their headings in the order the groups

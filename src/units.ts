@@ -127,6 +127,8 @@ export const DENSITY_G_PER_ML: Readonly<Record<string, number>> = {
   ris: 0.85, rice: 0.85,
   havregryn: 0.4, 'rolled oats': 0.4, oats: 0.4,
   kakao: 0.51, 'cocoa powder': 0.51,
+  // 1 dl potatismjöl väger cirka 80 g; utan egen rad fick det vetemjölets täthet.
+  potatismjöl: 0.8, potatismjol: 0.8,
   majsstärkelse: 0.63, maizena: 0.63, cornstarch: 0.63, cornflour: 0.63,
 }
 

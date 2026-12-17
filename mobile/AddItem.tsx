@@ -31,7 +31,7 @@ export function AddItem({ pantry, shelves, goods, recent, image, onAdd, onClose 
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const [everywhere, setEverywhere] = useState(false)
   const items = useMemo(
-    () => [...ingredientItems(pantry), ...goodsItems(goods), ...foodItems(shelves, pantry)],
+    () => [...ingredientItems(pantry, shelves), ...goodsItems(goods), ...foodItems(shelves, pantry)],
     [pantry, goods, shelves],
   )
 
