@@ -9,12 +9,14 @@
  *
  * RECEPTBANKEN_NYCKEL names another key folder and RECEPTBANKEN_APK_UT another output folder:
  * a build for others (the shared APK on GitHub Releases) is signed with a key of its own and must
- * never land in mobile/apk/, where this bank's own phone looks for updates. JAVA_HOME and AAPT2
+ * never land in mobile/apk/, where this bank's own phone looks for updates. RECEPTBANKEN_INBYGGT
+ * names a folder (paket.json and bilder/) to build into the app, so it works without a PC
+ * (scripts/dela.ts). JAVA_HOME and AAPT2
  * override this machine's tool paths.
  */
 
 import { execSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { APK_DIR } from './lib/paths.ts'
@@ -31,7 +33,13 @@ const KEY_DIR = process.env.RECEPTBANKEN_NYCKEL ?? join(homedir(), '.receptbanke
 const SIGNING = join(KEY_DIR, 'signing.properties')
 if (!existsSync(SIGNING)) throw new Error(`Ingen signeringsnyckel i ${SIGNING} — återställ den från säkerhetskopian`)
 
-execSync('npm run mobile:web', { stdio: 'inherit' })
+const BUILT_IN = process.env.RECEPTBANKEN_INBYGGT
+if (BUILT_IN && OUT_DIR === APK_DIR) throw new Error('En app med inbyggd data får inte läggas i mobile/apk/: sätt RECEPTBANKEN_APK_UT')
+if (BUILT_IN) {
+  execSync('npx vite build --config vite.mobile.config.ts', { stdio: 'inherit', env: { ...process.env, VITE_INBYGGT: '1' } })
+  cpSync(BUILT_IN, join('dist-mobile', 'inbyggt'), { recursive: true })
+  execSync('npx cap sync android', { stdio: 'inherit' })
+} else execSync('npm run mobile:web', { stdio: 'inherit' })
 execSync('.\\gradlew.bat assembleRelease --console=plain --quiet', {
   cwd: ANDROID_DIR,
   stdio: 'inherit',

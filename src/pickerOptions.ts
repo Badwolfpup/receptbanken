@@ -125,7 +125,16 @@ export function shelfOptions(
   quantity: number,
   unit: string,
   skip: ReadonlySet<number>,
-  { per, exact = false }: { per?: string; exact?: boolean } = {},
+  {
+    per,
+    exact = false,
+    meatGrams,
+  }: {
+    per?: string
+    exact?: boolean
+    /** Price each product at this much meat: meat on the bone is weighed with the bone, so more of it. */
+    meatGrams?: number
+  } = {},
 ): ShelfOption[] {
   const out: ShelfOption[] = []
   for (const product of shelf.products) {
@@ -137,7 +146,8 @@ export function shelfOptions(
     if (!product.per100g) disabled = 'näringsvärde saknas'
     else if (!shelf.ingredient) disabled = 'hyllan går inte att välja från'
     else {
-      const card = cardKcal(shelfIngredient(shelf, product, today()), quantity, unit, exact)
+      const q = meatGrams !== undefined ? Math.round((meatGrams / (product.edibleShare ?? 1)) * 10) / 10 : quantity
+      const card = cardKcal(shelfIngredient(shelf, product, today()), q, meatGrams !== undefined ? 'g' : unit, exact)
       if (card) {
         kcal = card.kcal
         cardPer = per ?? card.per
@@ -225,10 +235,13 @@ export function replacementOptions(
   const tabbed = grams !== undefined && new Set(list.map((s) => s.tab ?? s.name)).size > 1
   const tabOf = (shelf: CatalogShelf | undefined) => (tabbed && shelf ? (shelf.tab ?? shelf.name) : undefined)
   const currentTab = tabOf(current && list.find((s) => shelfHas(s, current)))
-  const amount = (): [number, string] => (tabbed ? [Math.round(grams! * 10) / 10, 'g'] : [quantity, unit])
+  // Between filé and med ben the meat is held, and meat on the bone is weighed with the bone.
+  const meat = tabbed ? grams! * (current?.edibleShare ?? 1) : undefined
+  const amount = (entry?: PantryIngredient): [number, string] =>
+    meat !== undefined ? [Math.round((meat / (entry?.edibleShare ?? 1)) * 10) / 10, 'g'] : [quantity, unit]
   const priced = (entry: PantryIngredient, section: string): ShelfOption => {
     const tab = tabOf(list.find((s) => shelfHas(s, entry)))
-    const [q, u] = amount()
+    const [q, u] = amount(entry)
     return { ...savedOption(entry, q, u, { exact: true, tags: savedTags(entry, list), section, shelves: list }), tab }
   }
   const now = current ? [priced(current, 'I receptet nu')] : []
@@ -239,7 +252,7 @@ export function replacementOptions(
   const fromShelves = list.flatMap((s) => {
     const tab = tabOf(s)
     const [q, u] = amount()
-    return shelfOptions(s, q, u, skip, { exact: true }).map((o) => ({ ...o, tab }))
+    return shelfOptions(s, q, u, skip, { exact: true, meatGrams: meat }).map((o) => ({ ...o, tab }))
   })
   const options = [...now, ...saved, ...fromShelves]
   if (!tabbed) return { options, selected: current?.id ?? null }

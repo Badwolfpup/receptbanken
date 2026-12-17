@@ -1,10 +1,13 @@
-import type { PlanEntry, Recipe } from '../src/schema.ts'
+import { MEALS, type Meal, type PlanEntry, type Recipe } from '../src/schema.ts'
 import type { Choice } from './plan.ts'
 import type { Extra } from './extras.ts'
 
 export type WeekDay = { date: string; label: string; sub: string }
 
 type Props = {
+  /** Middag or Lunch: the days and entries below are that meal's. */
+  meal: Meal
+  onMeal: (meal: Meal) => void
   days: readonly WeekDay[]
   entries: ReadonlyMap<string, PlanEntry>
   someday: readonly Choice[]
@@ -13,6 +16,8 @@ type Props = {
   image: (file: string) => string
   /** "med ris" under a dish whose base was swapped. */
   sideNote: (side: string | undefined) => string | null
+  /** The dish's title with the side chosen for it: "Kalops med ris och rödbetor". */
+  sideTitle: (recipe: Recipe, side: string | undefined) => string
   shopping: (key: string) => boolean
   onToggleShop: (key: string) => void
   onOpenDay: (date: string) => void
@@ -28,10 +33,15 @@ const portionsLabel = (n: number) => (n === 1 ? '1 portion' : `${n} portioner`)
 /**
  * Veckan, the phone's start page: the first day large (tonight's or today's
  * dinner), the rest of the week, then the dishes for "Någon dag". Each dish has a
- * Handla tick for the shopping list.
+ * Handla tick for the shopping list. A switch at the top shows the lunches instead
+ * (2026-12-05, the user: lunch now and then, otherwise the same); "Någon dag" and the
+ * extra varor are the same under both.
  */
 export function WeekView(props: Props) {
-  const { days, entries, someday, extras, byId, image, sideNote, shopping, onToggleShop } = props
+  const { days, entries, someday, extras, byId, image, sideNote, sideTitle, shopping, onToggleShop } = props
+  /** The side as a note only when the title does not already say it. */
+  const noteFor = (recipe: Recipe | undefined, side: string | undefined) =>
+    recipe && sideTitle(recipe, side) !== recipe.title ? null : sideNote(side)
 
   const shopTick = (key: string) => {
     const on = shopping(key)
@@ -80,13 +90,27 @@ export function WeekView(props: Props) {
 
   return (
     <>
+      <div className="mb-2 grid grid-cols-2 border border-ink" role="radiogroup" aria-label="Måltid">
+        {MEALS.map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={props.meal === m}
+            onClick={() => props.onMeal(m)}
+            className={`py-2.5 font-sans text-[0.9rem] ${props.meal === m ? 'bg-ink text-paper' : 'text-ink'} [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ink`}
+          >
+            {m === 'lunch' ? 'Lunch' : 'Middag'}
+          </button>
+        ))}
+      </div>
       <ol>
         {days.map((day, index) => {
           const entry = entries.get(day.date)
           const recipe = entry ? byId.get(entry.recipeId) : undefined
           const large = index === 0 && entry !== undefined
           const meta = entry
-            ? [portionsLabel(entry.portions ?? 1), sideNote(entry.side)].filter(Boolean).join(' · ')
+            ? [portionsLabel(entry.portions ?? 1), noteFor(recipe, entry.side)].filter(Boolean).join(' · ')
             : ''
           return (
             <li key={day.date} className={`border-b border-rule py-3 ${large ? 'pt-1' : ''}`}>
@@ -102,8 +126,8 @@ export function WeekView(props: Props) {
                 )}
                 {entry ? (
                   <>
-                    {dish(recipe, entry.title, meta, () => props.onOpenDay(day.date), large)}
-                    {recipe && shopTick(`d:${day.date}`)}
+                    {dish(recipe, recipe ? sideTitle(recipe, entry.side) : entry.title, meta, () => props.onOpenDay(day.date), large)}
+                    {recipe && shopTick(`${props.meal === 'lunch' ? 'l' : 'd'}:${day.date}`)}
                   </>
                 ) : (
                   <button
@@ -127,10 +151,10 @@ export function WeekView(props: Props) {
       <ul>
         {someday.map((choice) => {
           const recipe = byId.get(choice.recipeId)
-          const meta = [portionsLabel(choice.portions), sideNote(choice.side)].filter(Boolean).join(' · ')
+          const meta = [portionsLabel(choice.portions), noteFor(recipe, choice.side)].filter(Boolean).join(' · ')
           return (
             <li key={choice.recipeId} className="flex items-center gap-3 border-b border-rule py-3">
-              {dish(recipe, recipe?.title ?? choice.recipeId, meta, () => props.onOpenSomeday(choice.recipeId), false)}
+              {dish(recipe, recipe ? sideTitle(recipe, choice.side) : choice.recipeId, meta, () => props.onOpenSomeday(choice.recipeId), false)}
               {recipe && shopTick(`r:${choice.recipeId}`)}
             </li>
           )

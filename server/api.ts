@@ -19,6 +19,8 @@
  *   POST   /api/ingredients/:id/replace  {pantryId} or {shelf, code, pieceGrams?}: move every recipe
  *                                  row and frukost.json item from this ingredient to another product,
  *                                  same amount and unit; all-or-nothing
+ *   POST   /api/ingredients/:id/vikt  {unit, grams, everywhere, except?}: what one of the unit weighs (the
+ *                                  user's scale); with everywhere, every recipe row in that unit moves to it
  *   POST   /api/ingredients/from-catalog  {shelf, code, slot?}: save a shelf product as an
  *                                  ingredient (or return the one already saved for it) and
  *                                  optionally add it to a frukost builder slot
@@ -27,6 +29,8 @@
  *   GET    /api/receptko           recipes picked in "Hitta recept", waiting for Claude
  *   POST   /api/receptko           queue {slug, title, source?, note?}; DELETE /api/receptko/:slug
  *   GET    /api/katalog            every shelf, lean (no ingredient lists or rejects)
+ *   GET    /api/marinader          every marinade (data/marinader/), for the recipe page's Byt
+ *   GET    /api/saser              every sauce (data/saser/), likewise
  *   GET    /api/katalog/:id        one curated Willys shelf (data/katalog/<id>.json)
  *   GET    /api/weight             profile + every weigh-in, ascending by date
  *   PUT    /api/weight             upsert one {date, kg}; same date overwrites
@@ -34,9 +38,9 @@
  *   GET    /api/images/:file       serve a photo (optionally under one subdirectory)
  *   GET    /api/frukost            the breakfast builder options (data/frukost.json)
  *   PUT    /api/frukost            write it back (amounts changed in the Frukost tab, then "Spara")
- *   GET    /api/plan               the dinner plan, ascending by date
- *   PUT    /api/plan               upsert one {date, recipeId, title}; same date overwrites
- *   DELETE /api/plan/:date         clear one day
+ *   GET    /api/plan               the Veckan plan (dinners, and lunches with ?meals=1), ascending by date
+ *   PUT    /api/plan               upsert one {date, meal?, recipeId, title}; same date and meal overwrites
+ *   DELETE /api/plan/:date         clear one day's dinner; /api/plan/:date/lunch its lunch
  *   GET    /api/inkopslista        extra varor on the shopping list (shared with the phone)
  *   PUT    /api/inkopslista        add or replace one by id; DELETE /api/inkopslista/:id removes it
  *   POST   /api/mobilbilder/:name  save a phone-sized recipe PNG (fallback when the
@@ -61,12 +65,15 @@ import {
   RECEPTKO_PATH,
   APK_DIR,
   AISLES_PATH,
+  CITYGROSS_AISLES_PATH,
+  STORE_LOGOS,
   GOODS_PATH,
   EXTRAS_PATH,
   STORE_PATH,
   recipePath,
 } from '../scripts/lib/paths.ts'
-import { loadPantry } from '../scripts/lib/pantry.ts'
+import { loadPantry, savePantryEntry } from '../scripts/lib/pantry.ts'
+import { loadParts, savePart } from '../scripts/lib/parts.ts'
 import { syncDraftFromRecipe } from '../scripts/lib/draft-sync.ts'
 import {
   SLOTS,
@@ -80,17 +87,22 @@ import {
   slotLink,
 } from '../scripts/lib/katalog.ts'
 import { withProduct } from '../src/katalog.ts'
-import { overridesFor, resolveGrams } from '../src/units.ts'
+import { normalizeUnit, overridesFor, resolveGrams, MASS_TO_GRAMS } from '../src/units.ts'
 import { getRecipe as getRapiRecipe, requestsLeft, searchPage } from '../scripts/lib/receptapi.ts'
 import { z } from 'zod'
 import {
   RecipeSchema,
   SlugSchema,
+  scaleToGrams,
   ProfileSchema,
   WeightLogSchema,
   WeightEntrySchema,
   PlanSchema,
   PlanEntrySchema,
+  comparePlanEntries,
+  entryKey,
+  planKey,
+  type Meal,
   AislesSchema,
   GoodsSchema,
   StoreAssortmentSchema,
@@ -105,6 +117,7 @@ import {
   type Recipe,
   type WeightLog,
   type Plan,
+  type PantryIngredient,
 } from '../src/schema.ts'
 
 type Req = IncomingMessage
@@ -220,7 +233,7 @@ function deleteWeight(res: Res, date: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// Dinner plan
+// The Veckan plan: dinners, and lunches (2026-12-05)
 // ---------------------------------------------------------------------------
 
 function readPlan(): Plan {
@@ -229,6 +242,16 @@ function readPlan(): Plan {
 }
 
 const writePlan = (plan: Plan): void => writeAtomic(PLAN_PATH, `${JSON.stringify(plan, null, 2)}\n`)
+
+/**
+ * The plan as this client may see it. Lunches go only to a client that asks with ?meals=1
+ * (the web app, and the phone app from 2026-12-05): an older phone app keys its plan by date
+ * alone, so it would take a lunch for that day's dinner and could write over the dinner.
+ */
+const planFor = (req: Req, plan: Plan): Plan =>
+  new URL(req.url ?? '/', 'http://localhost').searchParams.get('meals') === '1'
+    ? plan
+    : { ...plan, entries: plan.entries.filter((e) => !e.meal) }
 
 async function putPlan(req: Req, res: Res): Promise<void> {
   const body = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8'))
@@ -240,19 +263,22 @@ async function putPlan(req: Req, res: Res): Promise<void> {
     })
   }
   const plan = readPlan()
-  const entries = plan.entries.filter((e) => e.date !== parsed.data.date)
+  const key = entryKey(parsed.data)
+  const entries = plan.entries.filter((e) => entryKey(e) !== key)
   entries.push(parsed.data)
-  entries.sort((a, b) => a.date.localeCompare(b.date))
+  entries.sort(comparePlanEntries)
   const next: Plan = { ...plan, entries }
   writePlan(next)
-  sendJson(res, 200, { plan: next })
+  sendJson(res, 200, { plan: planFor(req, next) })
 }
 
-function deletePlan(res: Res, date: string): void {
+/** Clear one meal of a day; the other stays. */
+function deletePlan(req: Req, res: Res, date: string, meal: Meal): void {
   const plan = readPlan()
-  const next: Plan = { ...plan, entries: plan.entries.filter((e) => e.date !== date) }
+  const key = planKey(date, meal)
+  const next: Plan = { ...plan, entries: plan.entries.filter((e) => entryKey(e) !== key) }
   writePlan(next)
-  sendJson(res, 200, { plan: next })
+  sendJson(res, 200, { plan: planFor(req, next) })
 }
 
 // ---------------------------------------------------------------------------
@@ -353,7 +379,16 @@ const leanShelves = () => {
 const readGoods = () =>
   existsSync(GOODS_PATH) ? GoodsSchema.parse(JSON.parse(readFileSync(GOODS_PATH, 'utf8'))).goods : []
 
-function sendMobilePackage(res: Res): void {
+const readAisles = (path: string) => (existsSync(path) ? AislesSchema.parse(JSON.parse(readFileSync(path, 'utf8'))) : null)
+
+/** Saved Willys ingredients the user's Willys does not sell (data/butik.json): the phone marks them Citygross. */
+function notAtWillys(ingredients: readonly PantryIngredient[]): string[] {
+  const missing = new Set(readStore()?.notCarried.map((p) => p.code.replace(/_[A-Z]+$/, '')))
+  return ingredients.filter((i) => i.fdcDataType === 'Willys' && missing.has(String(i.fdcId))).map((i) => i.id)
+}
+
+/** Also what `npm run dela` builds into the shared app (scripts/dela.ts), with no plan and no extras. */
+export function mobilePackage(plan: Plan, extras: ShoppingExtra[]) {
   const { recipes } = readRecipes()
   const ingredients = loadPantry()
   const shelves = leanShelves()
@@ -362,23 +397,30 @@ function sendMobilePackage(res: Res): void {
   for (const item of [...recipes, ...ingredients]) if (item.image) files.add(item.image.file)
   for (const shelf of shelves) for (const p of shelf.products) if (p.image) files.add(p.image)
   for (const item of goods) if (item.image) files.add(item.image)
+  for (const logo of STORE_LOGOS) files.add(logo)
   const images = [...files].sort().flatMap((file) => {
     const path = join(IMAGES_DIR, file)
     if (!existsSync(path)) return []
     const stat = statSync(path)
     return [{ file, version: `${stat.size}-${Math.round(stat.mtimeMs)}` }]
   })
-  sendJson(res, 200, {
+  return {
     createdAt: new Date().toISOString(),
     recipes,
     ingredients,
     shelves,
     goods,
-    extras: readExtras(),
-    aisles: existsSync(AISLES_PATH) ? AislesSchema.parse(JSON.parse(readFileSync(AISLES_PATH, 'utf8'))) : null,
-    plan: readPlan(),
+    extras,
+    aisles: readAisles(AISLES_PATH),
+    citygrossAisles: readAisles(CITYGROSS_AISLES_PATH),
+    notAtWillys: notAtWillys(ingredients),
+    plan,
     images,
-  })
+  }
+}
+
+function sendMobilePackage(req: Req, res: Res): void {
+  sendJson(res, 200, mobilePackage(planFor(req, readPlan()), readExtras()))
 }
 
 async function putRecipe(req: Req, res: Res, id: string): Promise<void> {
@@ -509,6 +551,24 @@ async function replaceEverywhere(req: Req, res: Res, id: string): Promise<void> 
     planned.push({ recipe, ingredients: ingredients as Recipe['ingredients'], toppings })
   }
 
+  // The marinade and sauce files name ingredients by id too; recipes keep their own copy, moved above.
+  const moved = <T extends { ingredients: { pantryId: string; quantity: number; unit: string }[] }>(list: T[]): T[] =>
+    list
+      .filter((m) => m.ingredients.some((row) => row.pantryId === old.id))
+      .map((m) => ({ ...m, ingredients: m.ingredients.map((row) => (row.pantryId === old.id ? { ...row, pantryId: target.id } : row)) }))
+  const marinades = moved(loadParts('marinade'))
+  const sauces = moved(loadParts('sauce'))
+  for (const m of [...marinades, ...sauces]) {
+    for (const row of m.ingredients) {
+      if (row.pantryId !== target.id) continue
+      try {
+        resolveGrams(row.quantity, row.unit, target.name, target.portions, overridesFor(target))
+      } catch {
+        return fail(res, 400, `${target.name} går inte att räkna i ${row.unit} (${m.name}) — inget ändrades.`)
+      }
+    }
+  }
+
   const changed: { id: string; title: string; before: number; after: number }[] = []
   for (const { recipe, ingredients, toppings } of planned) {
     const result = storeRecipe(
@@ -523,8 +583,64 @@ async function replaceEverywhere(req: Req, res: Res, id: string): Promise<void> 
       after: result.recipe.nutrition.perServing.kcal,
     })
   }
+  for (const m of marinades) savePart('marinade', m)
+  for (const s of sauces) savePart('sauce', s)
   const frukost = replaceInFrukost(old.id, target)
   sendJson(res, 200, { ingredient: target, recipes: changed, frukost })
+}
+
+const UnitGramsSchema = z.object({
+  unit: z.string().min(1),
+  grams: z.number().positive().max(5000),
+  /** Also move every recipe row of this ingredient in this unit to the new weight. */
+  everywhere: z.boolean().default(false),
+  /** The recipe the user is on: its rows wait for "Spara ändringar" there. */
+  except: z.string().optional(),
+})
+
+/**
+ * The user's weight for one of a unit ("1 dl gräddfil = 97 g", typed on the recipe page): saved
+ * on the ingredient as `unitGrams`, so new rows use it. With `everywhere`, every saved recipe's
+ * rows of it in that unit are re-weighed and their kcal follow; otherwise recipes keep their own
+ * copy, as when any ingredient changes.
+ */
+async function setUnitGrams(req: Req, res: Res, id: string): Promise<void> {
+  const parsed = UnitGramsSchema.safeParse(JSON.parse((await readBody(req, 16 * 1024)).toString('utf8')))
+  if (!parsed.success) return fail(res, 400, parsed.error.issues[0]?.message ?? 'Bad request')
+  const { unit, grams, everywhere, except } = parsed.data
+  if (MASS_TO_GRAMS[normalizeUnit(unit)] !== undefined) return fail(res, 400, `${unit} är redan en vikt`)
+  const old = loadPantry().find((e) => e.id === id)
+  if (!old) return fail(res, 404, `Ingen ingrediens "${id}"`)
+  const entry = savePantryEntry({ ...old, unitGrams: { ...old.unitGrams, [unit]: grams } })
+
+  const changed: { id: string; title: string; before: number; after: number }[] = []
+  if (everywhere) {
+    const overrides = overridesFor(entry)
+    for (const file of readdirSync(RECIPES_DIR).filter((f) => f.endsWith('.json'))) {
+      const recipe = RecipeSchema.parse(JSON.parse(readFileSync(join(RECIPES_DIR, file), 'utf8')))
+      if (recipe.id === except) continue
+      let touched = false
+      const ingredients = recipe.ingredients.map((row) => {
+        if (row.fdcDataType !== entry.fdcDataType || row.fdcId !== entry.fdcId || row.unit !== unit) return row
+        const resolved = resolveGrams(row.quantity, row.unit, entry.name, entry.portions, overrides)
+        touched = true
+        return { ...row, grams: resolved.grams, conversionNote: resolved.note, computed: scaleToGrams(row.per100g, resolved.grams) }
+      })
+      if (!touched) continue
+      const result = storeRecipe(
+        { ...recipe, ingredients, meta: { ...recipe.meta, verified: false, source: 'user-edited' } },
+        recipe.id,
+      )
+      if ('issues' in result) return fail(res, 500, `${recipe.title}: ${result.issues[0]}`)
+      changed.push({
+        id: recipe.id,
+        title: recipe.title,
+        before: recipe.nutrition.perServing.kcal,
+        after: result.recipe.nutrition.perServing.kcal,
+      })
+    }
+  }
+  sendJson(res, 200, { ingredient: entry, recipes: changed })
 }
 
 function deleteRecipe(res: Res, id: string): void {
@@ -675,7 +791,7 @@ export async function handleApiRequest(req: Req, res: Res): Promise<boolean> {
     }
 
     if (path === '/api/mobil/paket' && req.method === 'GET') {
-      sendMobilePackage(res)
+      sendMobilePackage(req, res)
       return true
     }
 
@@ -705,6 +821,14 @@ export async function handleApiRequest(req: Req, res: Res): Promise<boolean> {
     const weightDate = /^\/api\/weight\/(\d{4}-\d{2}-\d{2})$/.exec(path)
     if (weightDate && req.method === 'DELETE') {
       deleteWeight(res, weightDate[1]!)
+      return true
+    }
+
+    const vikt = /^\/api\/ingredients\/([^/]+)\/vikt$/.exec(path)
+    if (vikt && req.method === 'POST') {
+      const id = safeId(vikt[1]!)
+      if (!id) return (fail(res, 400, 'Bad ingredient id'), true)
+      await setUnitGrams(req, res, id)
       return true
     }
 
@@ -749,6 +873,16 @@ export async function handleApiRequest(req: Req, res: Res): Promise<boolean> {
       return true
     }
 
+    if (path === '/api/marinader' && req.method === 'GET') {
+      sendJson(res, 200, { marinades: loadParts('marinade') })
+      return true
+    }
+
+    if (path === '/api/saser' && req.method === 'GET') {
+      sendJson(res, 200, { sauces: loadParts('sauce') })
+      return true
+    }
+
     if (path === '/api/katalog' && req.method === 'GET') {
       sendJson(res, 200, { shelves: leanShelves() })
       return true
@@ -780,15 +914,15 @@ export async function handleApiRequest(req: Req, res: Res): Promise<boolean> {
     }
 
     if (path === '/api/plan') {
-      if (req.method === 'GET') sendJson(res, 200, { plan: readPlan() })
+      if (req.method === 'GET') sendJson(res, 200, { plan: planFor(req, readPlan()) })
       else if (req.method === 'PUT') await putPlan(req, res)
       else fail(res, 405, `${req.method} not allowed here`)
       return true
     }
 
-    const planDate = /^\/api\/plan\/(\d{4}-\d{2}-\d{2})$/.exec(path)
+    const planDate = /^\/api\/plan\/(\d{4}-\d{2}-\d{2})(\/lunch)?$/.exec(path)
     if (planDate && req.method === 'DELETE') {
-      deletePlan(res, planDate[1]!)
+      deletePlan(req, res, planDate[1]!, planDate[2] ? 'lunch' : 'middag')
       return true
     }
 
@@ -868,12 +1002,13 @@ const LAN_PORT = 8274
 const LAN_ROUTES = [/^\/api\/recipes$/, /^\/api\/mobil\/(paket|app|app\.apk)$/, /^\/api\/images\/.+$/]
 
 /**
- * What the phone may change (the user, 2026-10-30): the Veckan plan, one day at a time,
- * and the extra varor on the shopping list, one at a time. Nothing else.
+ * What the phone may change (the user, 2026-10-30): the Veckan plan, one day at a time
+ * (its dinner or, from 2026-12-05, its lunch), and the extra varor on the shopping list,
+ * one at a time. Nothing else.
  */
 const LAN_WRITES: readonly { method: string; route: RegExp }[] = [
   { method: 'PUT', route: /^\/api\/plan$/ },
-  { method: 'DELETE', route: /^\/api\/plan\/\d{4}-\d{2}-\d{2}$/ },
+  { method: 'DELETE', route: /^\/api\/plan\/\d{4}-\d{2}-\d{2}(\/lunch)?$/ },
   { method: 'PUT', route: /^\/api\/inkopslista$/ },
   { method: 'DELETE', route: /^\/api\/inkopslista\/[a-z0-9-]{1,40}$/ },
 ]

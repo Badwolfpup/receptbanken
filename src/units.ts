@@ -299,6 +299,8 @@ export type ResolveOverrides = {
   /** g/ml, for sources with no volume portion (Livsmedelsverket). Beats the table, never a USDA-derived density. */
   density?: number | null
   densityNote?: string
+  /** What one of a unit weighs, typed by the user (`unitGrams` on the entry). Beats all of the above. */
+  unitGrams?: Readonly<Record<string, number>>
 }
 
 /** The overrides a pantry entry carries, in the shape resolveGrams wants. */
@@ -307,12 +309,20 @@ export const overridesFor = (entry: {
   pieceGramsNote: string
   density: number | null
   densityNote: string
+  unitGrams?: Readonly<Record<string, number>>
 }): ResolveOverrides => ({
   pieceGrams: entry.pieceGrams,
   pieceGramsNote: entry.pieceGramsNote,
   density: entry.density,
   densityNote: entry.densityNote,
+  unitGrams: entry.unitGrams,
 })
+
+/** The user's own weight for one of a unit, if they gave one (mass units never have one). */
+export const typedUnitGrams = (unit: string, overrides: ResolveOverrides): number | undefined =>
+  MASS_TO_GRAMS[normalizeUnit(unit)] === undefined
+    ? (overrides.unitGrams?.[unit] ?? overrides.unitGrams?.[normalizeUnit(unit)])
+    : undefined
 
 export function resolveGrams(
   quantity: number,
@@ -333,6 +343,13 @@ export function resolveGrams(
         ? 'vägd direkt'
         : `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (${sv(massFactor)} g per ${unit})`,
     }
+  }
+
+  // 1b. The user's own weight for this unit, typed on the recipe page: their scale beats every table.
+  const typed = typedUnitGrams(rawUnit, overrides)
+  if (typed !== undefined) {
+    const grams = trim(quantity * typed)
+    return { grams, note: `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (1 ${rawUnit} = ${sv(typed)} g, angivet i appen)` }
   }
 
   // 2. Countable pieces — USDA's own table or nothing.

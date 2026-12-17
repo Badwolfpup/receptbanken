@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { App as NativeApp } from '@capacitor/app'
-import type { PlanEntry } from '../src/schema.ts'
-import { shoppingList, type ShoppingDay } from '../src/shoppingList.ts'
+import { MEALS, withMeal, type Meal, type PlanEntry } from '../src/schema.ts'
+import type { Method } from '../src/method.ts'
+import { formatAmounts, shoppingList, type ShoppingDay } from '../src/shoppingList.ts'
 import { sideNote, withSide } from '../src/serving.ts'
 import { WEEKDAYS, dateLabel, fromIso, isoLocal, tonightDate, windowDays } from '../src/planDays.ts'
 import {
+  BUILT_IN_IMAGES,
   imageBase,
   installApp,
   installedVersion,
   latestApp,
   loadBasket,
+  loadCooking,
   loadChoices,
   loadExtraQueue,
   loadHome,
@@ -17,10 +20,13 @@ import {
   loadKnownPlan,
   loadNotShopping,
   loadOwnAisles,
+  loadOwnAislesCitygross,
+  loadShop,
   loadRecentExtras,
   loadQueue,
   loadStored,
   saveBasket,
+  saveCooking,
   saveChoices,
   saveExtraQueue,
   saveHome,
@@ -28,6 +34,8 @@ import {
   saveKnownPlan,
   saveNotShopping,
   saveOwnAisles,
+  saveOwnAislesCitygross,
+  saveShop,
   saveRecentExtras,
   saveQueue,
   sendExtraQueue,
@@ -38,7 +46,8 @@ import {
   type Progress,
   type Stored,
 } from './store.ts'
-import { applyOps, queueOp, withShop, type Choice, type Placement, type PlanOp } from './plan.ts'
+import { aislesFor, shopsOf, type Shop } from './stores.ts'
+import { applyOps, deleteOp, placementOfKey, queueOp, withShop, type Choice, type Placement, type PlanOp } from './plan.ts'
 import { atHome, EMPTY_HOME, type Home } from './home.ts'
 import { WeekView, type WeekDay } from './WeekView.tsx'
 import { RecipeBrowser } from './RecipeBrowser.tsx'
@@ -46,6 +55,9 @@ import { RecipeSheet, type SheetDay } from './RecipeSheet.tsx'
 import { HomeList } from './HomeList.tsx'
 import { ShopList } from './ShopList.tsx'
 import { AddItem } from './AddItem.tsx'
+import { CookMode } from './CookMode.tsx'
+import { cookSteps, cookingOver, startCooking, type Cooking } from './cooking.ts'
+import { cancelRing } from './timers.ts'
 import {
   applyExtraOps,
   extraKey,
@@ -55,6 +67,7 @@ import {
   type Extra,
   type ExtraOp,
   type RecentExtra,
+  type ShopLine,
 } from './extras.ts'
 
 /**
@@ -86,7 +99,7 @@ type Sheet = { recipeId: string; current: Placement | null; suggested: Placement
 export function App() {
   const [address, setAddress] = useState(savedAddress)
   const [stored, setStored] = useState<Stored | null>(null)
-  const [base, setBase] = useState('')
+  const [storedImages, setStoredImages] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [updating, setUpdating] = useState(false)
@@ -98,6 +111,14 @@ export function App() {
   const [home, setHome] = useState<Home>(EMPTY_HOME)
   const [basket, setBasket] = useState<string[]>([])
   const [ownAisles, setOwnAisles] = useState<Record<string, string>>({})
+  const [ownAislesCitygross, setOwnAislesCitygross] = useState<Record<string, string>>({})
+  const [shop, setShop] = useState<Shop>('willys')
+  /** Veckan's Middag or Lunch (2026-12-05): which meal's days the start page shows. */
+  const [meal, setMeal] = useState<Meal>('middag')
+  useEffect(() => {
+    void loadShop().then(setShop)
+    void loadOwnAislesCitygross().then(setOwnAislesCitygross)
+  }, [])
   const [knownExtras, setKnownExtras] = useState<Extra[] | null>(null)
   const [extraQueue, setExtraQueue] = useState<ExtraOp[]>([])
   const [recentExtras, setRecentExtras] = useState<RecentExtra[]>([])
@@ -107,9 +128,13 @@ export function App() {
   const [showHome, setShowHome] = useState(false)
   const [showShop, setShowShop] = useState(false)
   const [version, setVersion] = useState<number | null>(null)
+  /** A shared app's user with a bank of their own on a PC: the address field is open. */
+  const [connecting, setConnecting] = useState(false)
   const [newApp, setNewApp] = useState<AppVersion | null>(null)
   const [installing, setInstalling] = useState(false)
   const [installNote, setInstallNote] = useState<string | null>(null)
+  const [cooking, setCookingState] = useState<Cooking | null>(null)
+  const [cookOpen, setCookOpen] = useState(false)
 
   useEffect(() => {
     void Promise.all([
@@ -127,8 +152,15 @@ export function App() {
       loadExtraQueue(),
       takePhoneOnlyExtras(),
       loadRecentExtras(),
-    ]).then(([pkg, url, saved, own, homeSaved, knownSaved, queued, skipped, basketSaved, aislesSaved, extrasKnown, extrasQueued, phoneOnly, recentSaved]) => {
+      loadCooking(),
+    ]).then(([pkg, url, saved, own, homeSaved, knownSaved, queued, skipped, basketSaved, aislesSaved, extrasKnown, extrasQueued, phoneOnly, recentSaved, cookingSaved]) => {
+      if (cookingSaved && cookingOver(cookingSaved)) {
+        void cancelRing(cookingSaved.timers.map((t) => t.id))
+        void saveCooking(null)
+      } else setCookingState(cookingSaved)
       setKnownExtras(extrasKnown)
+      ownPlan.current = knownSaved ?? []
+      ownExtras.current = extrasKnown ?? []
       // Extra varor from before the PC kept them are queued for it, once.
       let extraOps = extrasQueued
       for (const item of phoneOnly) extraOps = queueExtraOp(extraOps, { id: newId(), kind: 'put', item })
@@ -139,7 +171,7 @@ export function App() {
       setBasket(basketSaved)
       setOwnAisles(aislesSaved)
       setStored(pkg)
-      setBase(url)
+      setStoredImages(url)
       setSomeday(saved)
       setVersion(own)
       setHome(homeSaved)
@@ -149,7 +181,9 @@ export function App() {
       const dayKeys = skipped.filter((k) => k.startsWith('d:'))
       if (dayKeys.length > 0) {
         const today = isoLocal(new Date())
-        const current = new Map(applyOps(knownSaved ?? pkg?.plan.entries ?? [], queued).map((e) => [e.date, e]))
+        const current = new Map(
+          applyOps(knownSaved ?? pkg?.plan.entries ?? [], queued).filter((e) => !e.meal).map((e) => [e.date, e]),
+        )
         for (const key of dayKeys) {
           const entry = current.get(key.slice(2))
           if (entry && entry.date >= today && entry.shop !== false) {
@@ -191,10 +225,29 @@ export function App() {
     void saveExtraQueue(next)
   }
 
-  /** Send what is queued; changes made meanwhile wait for the next round. */
+  /**
+   * Send what is queued. Changes made while a round is out go in the next round, until
+   * the queues are empty or a round gets nothing through (no network): "Klar med
+   * handlingen" queues several at once, and they should all reach the PC now.
+   */
   function flush(): Promise<void> {
     if (flushing.current) return flushing.current
     const run = (async () => {
+      for (let round = 0; round < 10; round++) {
+        if (queueRef.current.length + extraQueueRef.current.length === 0) return
+        if ((await flushRound()) === 0) return
+      }
+    })().finally(() => {
+      flushing.current = null
+    })
+    flushing.current = run
+    return run
+  }
+
+  /** One pass over both queues; how many changes got through. */
+  async function flushRound(): Promise<number> {
+    let through = 0
+    {
       const snapshot = queueRef.current
       if (snapshot.length > 0) {
         const { sent, entries } = await sendQueue(addressRef.current, snapshot)
@@ -203,6 +256,7 @@ export function App() {
           void saveKnownPlan(entries)
         }
         if (sent.length > 0) setQueued(queueRef.current.filter((op) => !sent.includes(op.id)))
+        through += sent.length
       }
       const extraSnapshot = extraQueueRef.current
       if (extraSnapshot.length > 0) {
@@ -212,20 +266,35 @@ export function App() {
           void saveKnownExtras(items)
         }
         if (sent.length > 0) setExtraQueued(extraQueueRef.current.filter((op) => !sent.includes(op.id)))
+        through += sent.length
       }
-    })().finally(() => {
-      flushing.current = null
-    })
-    flushing.current = run
-    return run
+    }
+    return through
   }
 
+  // A shared app on its built-in package has no PC to send to: the phone's own list is the
+  // truth. Refs, since "Klar med handlingen" makes several changes in one go.
+  const ownPlan = useRef<PlanEntry[]>([])
+  const ownExtras = useRef<Extra[]>([])
+
   const change = (op: PlanOp) => {
+    if (stored?.builtIn) {
+      ownPlan.current = applyOps(ownPlan.current, [op])
+      setKnown(ownPlan.current)
+      void saveKnownPlan(ownPlan.current)
+      return
+    }
     setQueued(queueOp(queueRef.current, op))
     void flush()
   }
 
   const changeExtra = (op: ExtraOp) => {
+    if (stored?.builtIn) {
+      ownExtras.current = applyExtraOps(ownExtras.current, [op])
+      setKnownExtras(ownExtras.current)
+      void saveKnownExtras(ownExtras.current)
+      return
+    }
     setExtraQueued(queueExtraOp(extraQueueRef.current, op))
     void flush()
   }
@@ -272,6 +341,7 @@ export function App() {
       await flush()
       const pkg = await update(address, setProgress)
       setStored(pkg)
+      setConnecting(false)
       setKnown(pkg.plan.entries)
       void saveKnownPlan(pkg.plan.entries)
       if (pkg.extras) {
@@ -286,10 +356,64 @@ export function App() {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Laga-läget: one dish at a time, saved so it survives the app closing, and
+  // ended by itself once the recipe's time plus an hour has passed
+  // -------------------------------------------------------------------------
+
+  const setCooking = (next: Cooking | null) => {
+    setCookingState(next)
+    void saveCooking(next)
+  }
+
+  const endCooking = () => {
+    if (cooking) void cancelRing(cooking.timers.map((t) => t.id))
+    setCooking(null)
+    setCookOpen(false)
+  }
+
+  useEffect(() => {
+    if (!cooking) return
+    const check = setInterval(() => {
+      if (cookingOver(cooking)) endCooking()
+    }, 60_000)
+    return () => clearInterval(check)
+  }, [cooking])
+
+  const startCook = (recipeId: string, portions: number, side: string | undefined, method: Method) => {
+    const recipe = byId.get(recipeId)
+    if (!recipe) return
+    if (cooking && cooking.recipeId !== recipeId) {
+      const other = byId.get(cooking.recipeId)?.title ?? 'en annan rätt'
+      if (!window.confirm(`Du lagar ${other}. Avsluta den och börja med ${recipe.title}?`)) return
+      void cancelRing(cooking.timers.map((t) => t.id))
+    }
+    setCooking(startCooking(recipe, portions, side, method))
+    setCookOpen(true)
+  }
+
+  /** Where a dish is in the week, for opening its sheet from laga-läget's home button. */
+  const placementOf = (recipeId: string): Placement | null => {
+    // planned is sorted by date, lunch first on a day.
+    const at = planned.filter((e) => e.recipeId === recipeId)
+    const upcoming = at.find((e) => e.date >= isoLocal(new Date())) ?? at[at.length - 1]
+    if (upcoming) return { date: upcoming.date, meal: upcoming.meal ?? 'middag' }
+    return someday.some((c) => c.recipeId === recipeId) ? 'someday' : null
+  }
+
+  /** The home button: back to the dish's overview, the cooking still going. */
+  const cookHome = () => {
+    setCookOpen(false)
+    if (cooking && sheet?.recipeId !== cooking.recipeId) {
+      setSheet({ recipeId: cooking.recipeId, current: placementOf(cooking.recipeId), suggested: null })
+    }
+  }
+
   // The phone's back button closes what is on top before it leaves the app.
   const backRef = useRef<() => void>(() => {})
   backRef.current = () => {
-    if (adding) setAdding(false)
+    if (cookOpen) cookHome()
+    else if (adding) setAdding(false)
     else if (sheet) setSheet(null)
     else if (showShop) setShowShop(false)
     else if (showHome) setShowHome(false)
@@ -305,41 +429,59 @@ export function App() {
 
   const pantry = stored?.ingredients ?? []
   const shelves = stored?.shelves ?? []
+  const shopData = { pantry, shelves, notAtWillys: stored?.notAtWillys ?? [] }
   const extras = applyExtraOps(knownExtras ?? stored?.extras ?? [], extraQueue)
   const data = { pantry, shelves }
   const versions = useMemo(() => new Map(stored?.images.map((i) => [i.file, i.version])), [stored])
+  const base = stored?.builtIn ? BUILT_IN_IMAGES : storedImages
   const image = (file: string) => `${base}${file}?v=${versions.get(file) ?? ''}`
   const plannable = useMemo(
     () => (stored?.recipes ?? []).filter((r) => !r.meta.archived && !r.tags.includes('frukost')),
     [stored],
   )
   const byId = useMemo(() => new Map((stored?.recipes ?? []).map((r) => [r.id, r])), [stored])
-  const entries = useMemo(
-    () => new Map(applyOps(known ?? stored?.plan.entries ?? [], queue).map((e) => [e.date, e])),
-    [known, stored, queue],
+  const planned = useMemo(() => applyOps(known ?? stored?.plan.entries ?? [], queue), [known, stored, queue])
+  /** Each meal's entries by date; `entries` is the meal Veckan shows. */
+  const byMeal = useMemo(
+    (): Record<Meal, Map<string, PlanEntry>> => ({
+      middag: new Map(planned.filter((e) => !e.meal).map((e) => [e.date, e])),
+      lunch: new Map(planned.filter((e) => e.meal === 'lunch').map((e) => [e.date, e])),
+    }),
+    [planned],
   )
+  const entries = byMeal[meal]
+  const entryAt = (p: { date: string; meal: Meal }) => byMeal[p.meal].get(p.date)
 
   const now = new Date()
   const today = isoLocal(now)
   const tomorrow = isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const tonight = tonightDate(now, new Set(entries.keys()))
-  const dates = tonight ? [tonight, ...windowDays(now)] : windowDays(now)
+  // "I kväll" is a dinner's; a lunch's days are the plain window.
+  const tonight = tonightDate(now, new Set(byMeal.middag.keys()))
+  const datesOf = (m: Meal) => (m === 'middag' && tonight ? [tonight, ...windowDays(now)] : windowDays(now))
   const weekday = (date: string) => WEEKDAYS[fromIso(date).getDay()]!
-  const weekDays: WeekDay[] = dates.map((date) => ({
-    date,
-    label: date === tonight ? 'I kväll' : date === today ? 'I dag' : date === tomorrow ? 'I morgon' : weekday(date).slice(0, 3),
-    sub: date === today || date === tomorrow || date === tonight ? `${weekday(date).toLowerCase()} ${dateLabel(date)}` : dateLabel(date),
-  }))
-  const sheetDays: SheetDay[] = weekDays.map((d) => ({
-    date: d.date,
-    label: d.label.startsWith('I ') ? d.label : `${d.label} ${fromIso(d.date).getDate()}`,
-  }))
+  const weekDaysOf = (m: Meal): WeekDay[] =>
+    datesOf(m).map((date) => ({
+      date,
+      label: date === tonight && m === 'middag' ? 'I kväll' : date === today ? 'I dag' : date === tomorrow ? 'I morgon' : weekday(date).slice(0, 3),
+      sub: date === today || date === tomorrow || date === tonight ? `${weekday(date).toLowerCase()} ${dateLabel(date)}` : dateLabel(date),
+    }))
+  const weekDays = weekDaysOf(meal)
+  const sheetDaysOf = (m: Meal): SheetDay[] =>
+    weekDaysOf(m).map((d) => ({
+      date: d.date,
+      label: d.label.startsWith('I ') ? d.label : `${d.label} ${fromIso(d.date).getDate()}`,
+    }))
+  const sheetDays: Record<Meal, SheetDay[]> = { middag: sheetDaysOf('middag'), lunch: sheetDaysOf('lunch') }
 
-  const shopping = (key: string) =>
-    key.startsWith('d:') ? entries.get(key.slice(2))?.shop !== false : !notShopping.includes(key)
+  /** A dish's Handla tick: `d:`/`l:` + date for a day's dinner or lunch, `r:` + recipe for "Någon dag". */
+  const shopping = (key: string) => {
+    const at = placementOfKey(key)
+    return at ? entryAt(at)?.shop !== false : !notShopping.includes(key)
+  }
   const toggleShop = (key: string) => {
-    if (key.startsWith('d:')) {
-      const entry = entries.get(key.slice(2))
+    const at = placementOfKey(key)
+    if (at) {
+      const entry = entryAt(at)
       if (entry) change({ id: newId(), kind: 'put', entry: withShop(entry, !shopping(key)) })
       return
     }
@@ -350,14 +492,17 @@ export function App() {
 
   // The ticked dishes, each with its portions and what it is eaten with, and the key of its tick.
   const ticked: (ShoppingDay & { key: string })[] = [
-    ...dates.flatMap((date) => {
-      const entry = entries.get(date)
-      const recipe = entry && byId.get(entry.recipeId)
-      const key = `d:${date}`
-      return recipe && shopping(key)
-        ? [{ key, recipe: withSide(recipe, entry.side, data), portions: entry.portions ?? 1 }]
-        : []
-    }),
+    // Both meals' days, whichever Veckan shows.
+    ...MEALS.flatMap((m) =>
+      datesOf(m).flatMap((date) => {
+        const entry = byMeal[m].get(date)
+        const recipe = entry && byId.get(entry.recipeId)
+        const key = `${m === 'lunch' ? 'l' : 'd'}:${date}`
+        return recipe && shopping(key)
+          ? [{ key, recipe: withSide(recipe, entry.side, data), portions: entry.portions ?? 1 }]
+          : []
+      }),
+    ),
     ...someday.flatMap((c) => {
       const recipe = byId.get(c.recipeId)
       const key = `r:${c.recipeId}`
@@ -379,19 +524,39 @@ export function App() {
   const startShopping = () => (dishCount > 0 ? setShowHome(true) : setShowShop(true))
 
   /**
-   * The trip is over: the basket and this trip's Har hemma exceptions go, and the
-   * dishes shopped for are unticked so the next list does not buy them again — a
-   * day's on its plan entry, so the PC sees it too.
+   * The trip is over: the basket and this trip's Har hemma exceptions go, and the dishes
+   * shopped for are unticked so the next list does not buy them again — a day's on its plan
+   * entry, so the PC sees it too. What was not in the basket was asked about ("Inte i
+   * korgen", 2026-12-05): `keep` is what to buy another time. A kept extra stays; a kept
+   * recipe line becomes an extra with the amount the list showed; every other extra goes.
    */
-  const finishTrip = () => {
-    for (const x of extras) if (basket.includes(extraKey(x))) removeExtra(x.id)
+  const finishTrip = (keep: readonly ShopLine[]) => {
+    const kept = new Set(keep.map((l) => l.key))
+    for (const x of extras) if (!kept.has(extraKey(x))) removeExtra(x.id)
+    for (const line of keep) {
+      if (line.extra) continue
+      const amount = formatAmounts(line).slice(0, 40)
+      const saved = pantry.some((p) => p.id === line.key)
+      changeExtra({
+        id: newId(),
+        kind: 'put',
+        item: {
+          id: newId(),
+          name: line.name.slice(0, 120),
+          category: line.category.slice(0, 40),
+          ...(saved ? { pantryId: line.key } : {}),
+          ...(amount ? { amount } : {}),
+        },
+      })
+    }
     setBasket([])
     void saveBasket([])
     const nextHome = { ...home, home: [], buy: [] }
     setHome(nextHome)
     void saveHome(nextHome)
     for (const t of ticked) {
-      const entry = t.key.startsWith('d:') ? entries.get(t.key.slice(2)) : undefined
+      const at = placementOfKey(t.key)
+      const entry = at ? entryAt(at) : undefined
       if (entry) change({ id: newId(), kind: 'put', entry: withShop(entry, false) })
     }
     const next = [...new Set([...notShopping, ...ticked.filter((t) => t.key.startsWith('r:')).map((t) => t.key)])]
@@ -403,24 +568,30 @@ export function App() {
 
   /** Where each recipe already is, for the browser's card corner. */
   const placedAt = new Map<string, string[]>()
-  for (const d of weekDays) {
-    const entry = entries.get(d.date)
-    if (entry) placedAt.set(entry.recipeId, [...(placedAt.get(entry.recipeId) ?? []), d.label])
+  for (const m of MEALS) {
+    for (const d of weekDaysOf(m)) {
+      const entry = byMeal[m].get(d.date)
+      const label = m === 'lunch' ? `Lunch ${d.label.toLowerCase()}` : d.label
+      if (entry) placedAt.set(entry.recipeId, [...(placedAt.get(entry.recipeId) ?? []), label])
+    }
   }
   for (const c of someday) placedAt.set(c.recipeId, [...(placedAt.get(c.recipeId) ?? []), 'Någon dag'])
 
-  const takenBy = new Map([...entries].map(([date, e]) => [date, e.title]))
+  const takenBy: Record<Meal, Map<string, string>> = {
+    middag: new Map([...byMeal.middag].map(([date, e]) => [date, e.title])),
+    lunch: new Map([...byMeal.lunch].map(([date, e]) => [date, e.title])),
+  }
 
   /** Save from the recipe sheet: move or add the dish, with its portions and side. */
   const place = (recipeId: string, from: Placement | null, to: Placement, portions: number, side: string | undefined) => {
     const recipe = byId.get(recipeId)
     if (!recipe) return
     // A dish already shopped for stays unticked wherever it goes.
-    const shopped = from === 'someday' ? !shopping(`r:${recipeId}`) : from ? entries.get(from.date)?.shop === false : false
+    const shopped = from === 'someday' ? !shopping(`r:${recipeId}`) : from ? entryAt(from)?.shop === false : false
     if (to === 'someday' && shopped && shopping(`r:${recipeId}`)) toggleShop(`r:${recipeId}`)
     let nextSomeday = someday
-    if (from && from !== 'someday' && (to === 'someday' || to.date !== from.date)) {
-      change({ id: newId(), kind: 'delete', date: from.date })
+    if (from && from !== 'someday' && (to === 'someday' || to.date !== from.date || to.meal !== from.meal)) {
+      change(deleteOp(newId(), from.date, from.meal))
     }
     if (from === 'someday' && to !== 'someday') nextSomeday = nextSomeday.filter((c) => c.recipeId !== recipeId)
     if (to === 'someday') {
@@ -437,14 +608,14 @@ export function App() {
         ...(side ? { side } : {}),
         ...(shopped ? { shop: false as const } : {}),
       }
-      change({ id: newId(), kind: 'put', entry })
+      change({ id: newId(), kind: 'put', entry: withMeal(entry, to.meal) })
     }
     if (nextSomeday !== someday) setSomedayList(nextSomeday)
   }
 
   const remove = (recipeId: string, from: Placement) => {
     if (from === 'someday') setSomedayList(someday.filter((c) => c.recipeId !== recipeId))
-    else change({ id: newId(), kind: 'delete', date: from.date })
+    else change(deleteOp(newId(), from.date, from.meal))
   }
 
   const sheetRecipe = sheet ? byId.get(sheet.recipeId) : undefined
@@ -456,33 +627,38 @@ export function App() {
       return { portions: c?.portions ?? 1, side: c?.side }
     }
     if (from) {
-      const e = entries.get(from.date)
+      const e = entryAt(from)
       return { portions: e?.portions ?? 1, side: e?.side }
     }
     return { portions: 1, side: undefined }
   })()
   const pending = queue.length + extraQueue.length
+  const cookingRecipe = cooking ? byId.get(cooking.recipeId) : undefined
 
   return (
     <>
       <main className="pt-safe px-4 pb-28">
         <header className="flex items-center justify-between gap-3 pt-4">
           <h1 className="wonk font-display text-[1.9rem] leading-none font-semibold text-ink">Veckan</h1>
-          <button
-            type="button"
-            onClick={runUpdate}
-            disabled={updating}
-            className="border border-ink px-3 py-2 font-sans text-[0.8rem] text-ink disabled:opacity-40"
-          >
-            Uppdatera
-          </button>
+          {(!stored?.builtIn || connecting) && (
+            <button
+              type="button"
+              onClick={runUpdate}
+              disabled={updating || (connecting && address.trim() === '')}
+              className="border border-ink px-3 py-2 font-sans text-[0.8rem] text-ink disabled:opacity-40"
+            >
+              Uppdatera
+            </button>
+          )}
         </header>
         <p className="mt-2 font-sans text-[0.78rem] text-ink-faint">
           {updating
             ? progress && progress.total > 0
               ? `Bilder ${progress.done} av ${progress.total}`
               : 'Hämtar…'
-            : stored
+            : stored?.builtIn
+              ? `Recept och varor från ${fetchedLabel(stored.fetchedAt)}`
+              : stored
               ? `Hämtat ${fetchedLabel(stored.fetchedAt)}`
               : loaded && 'Inget hämtat än. Tryck Uppdatera hemma på wifi.'}
           {pending > 0 && ` · ${pending} ${pending === 1 ? 'ändring' : 'ändringar'} väntar på datorn`}
@@ -502,7 +678,24 @@ export function App() {
           </div>
         )}
         {installNote && <p className="mt-1 font-sans text-[0.8rem] break-words text-ink-soft">{installNote}</p>}
-        {(error || !stored) && loaded && (
+        {cooking && cookingRecipe && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-teal px-4 py-3 text-paper">
+            <span className="min-w-0 font-sans text-[1.05rem] leading-tight">
+              Du lagar {cookingRecipe.title}
+              <span className="block text-[0.9rem] opacity-85">
+                {cooking.page === 0 ? 'Ta fram' : `Steg ${cooking.page} av ${cookSteps(cookingRecipe, cooking.method).length}`}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setCookOpen(true)}
+              className="h-12 shrink-0 rounded-xl bg-paper px-4 font-sans text-[1rem] font-semibold text-teal"
+            >
+              Fortsätt
+            </button>
+          </div>
+        )}
+        {(error || !stored || connecting) && loaded && (
           <label className="mt-3 block font-sans text-[0.75rem] text-ink-soft">
             Datorns adress
             <input
@@ -518,6 +711,8 @@ export function App() {
         {stored && (
           <div className="mt-4">
             <WeekView
+              meal={meal}
+              onMeal={setMeal}
               days={weekDays}
               entries={entries}
               someday={someday}
@@ -525,10 +720,11 @@ export function App() {
               byId={byId}
               image={image}
               sideNote={(side) => sideNote(side, data)}
+              sideTitle={(recipe, side) => withSide(recipe, side, data).title}
               shopping={shopping}
               onToggleShop={toggleShop}
               onOpenDay={(date) =>
-                setSheet({ recipeId: entries.get(date)!.recipeId, current: { date }, suggested: null })
+                setSheet({ recipeId: entries.get(date)!.recipeId, current: { date, meal }, suggested: null })
               }
               onPickDay={(date) => setBrowse({ target: date })}
               onOpenSomeday={(recipeId) => setSheet({ recipeId, current: 'someday', suggested: null })}
@@ -537,6 +733,18 @@ export function App() {
               onRemoveItem={removeExtra}
             />
           </div>
+        )}
+        {stored?.builtIn && !connecting && (
+          <button
+            type="button"
+            onClick={() => {
+              setConnecting(true)
+              window.scrollTo({ top: 0 })
+            }}
+            className="mt-8 block w-full text-center font-sans text-[0.8rem] text-ink-soft underline"
+          >
+            Har du en egen receptbank på datorn? Koppla appen till den
+          </button>
         )}
         {version !== null && (
           <p className="numerals mt-8 text-center font-sans text-[0.7rem] text-ink-faint">Appversion {version}</p>
@@ -573,12 +781,13 @@ export function App() {
           image={image}
           title={
             browse.target
-              ? `Välj rätt till ${weekday(browse.target).toLowerCase()} ${dateLabel(browse.target)}`
+              ? `Välj ${meal === 'lunch' ? 'lunch' : 'rätt'} till ${weekday(browse.target).toLowerCase()} ${dateLabel(browse.target)}`
               : 'Lägg till recept'
           }
           placedAt={placedAt}
+          lunchFirst={meal === 'lunch'}
           onOpen={(recipeId) =>
-            setSheet({ recipeId, current: null, suggested: browse.target ? { date: browse.target } : null })
+            setSheet({ recipeId, current: null, suggested: browse.target ? { date: browse.target, meal } : null })
           }
           onClose={() => setBrowse(null)}
         />
@@ -590,6 +799,7 @@ export function App() {
           pantry={pantry}
           home={home}
           image={image}
+          shopsOf={(line) => shopsOf(line, shopData)}
           extraCount={extras.length}
           onHome={(next) => {
             setHome(next)
@@ -604,8 +814,14 @@ export function App() {
         <ShopList
           lines={[...lines.filter((l) => !atHome(home, l)), ...extraLines(extras, pantry)]}
           pantry={pantry}
-          aisles={stored?.aisles ?? null}
-          ownAisles={ownAisles}
+          shop={shop}
+          shopsOf={(line) => shopsOf(line, shopData)}
+          onShop={(next) => {
+            setShop(next)
+            void saveShop(next)
+          }}
+          aisles={aislesFor(shop, stored?.aisles ?? null, stored?.citygrossAisles ?? null)}
+          ownAisles={shop === 'citygross' ? ownAislesCitygross : ownAisles}
           basket={basket}
           image={image}
           onBasket={(next) => {
@@ -613,9 +829,15 @@ export function App() {
             void saveBasket(next)
           }}
           onAisle={(key, aisle) => {
-            const next = { ...ownAisles, [key]: aisle }
-            setOwnAisles(next)
-            void saveOwnAisles(next)
+            if (shop === 'citygross') {
+              const next = { ...ownAislesCitygross, [key]: aisle }
+              setOwnAislesCitygross(next)
+              void saveOwnAislesCitygross(next)
+            } else {
+              const next = { ...ownAisles, [key]: aisle }
+              setOwnAisles(next)
+              void saveOwnAisles(next)
+            }
           }}
           onAdd={() => setAdding(true)}
           onDone={finishTrip}
@@ -644,6 +866,7 @@ export function App() {
           image={image}
           days={sheetDays}
           takenBy={takenBy}
+          meal={meal}
           current={sheet.current}
           suggested={sheet.suggested}
           portions={sheetStart.portions}
@@ -658,6 +881,26 @@ export function App() {
             setSheet(null)
           }}
           onClose={() => setSheet(null)}
+          cooking={
+            cooking && cooking.recipeId === sheet.recipeId
+              ? { page: cooking.page, steps: cookSteps(sheetRecipe, cooking.method).length }
+              : null
+          }
+          onCook={(portions, side, method) => startCook(sheet.recipeId, portions, side, method)}
+          onResume={() => setCookOpen(true)}
+          onEndCooking={endCooking}
+        />
+      )}
+
+      {cookOpen && cooking && cookingRecipe && (
+        <CookMode
+          recipe={cookingRecipe}
+          cooking={cooking}
+          pantry={pantry}
+          shelves={shelves}
+          onChange={setCooking}
+          onHome={cookHome}
+          onDone={endCooking}
         />
       )}
     </>

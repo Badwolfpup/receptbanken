@@ -17,10 +17,13 @@ import { DATA_DIR, IMAGES_DIR } from './paths.ts'
 import { getFood as getUsdaFood } from './usda.ts'
 import { getFood as getSlvFood, SLV_DATA_TYPE } from './slv.ts'
 import { getProduct as getWillysProduct, downloadImage, productUrl, WILLYS_DATA_TYPE } from './willys.ts'
+import { getProduct as getCitygrossProduct, CITYGROSS_DATA_TYPE } from './citygross.ts'
 import { fetchPhotoFor } from './pexels.ts'
 import {
   PantryIngredientSchema,
   SCHEMA_VERSION,
+  scaleToGrams,
+  sourceUrl,
   type PantryIngredient,
   type Portion,
 } from '../../src/schema.ts'
@@ -74,6 +77,8 @@ export type ResolveOptions = {
   fdcId?: number
   slvId?: number
   willysId?: string
+  /** A Citygross product code, for what Willys does not sell (scripts/lib/citygross.ts). */
+  citygrossId?: string
   aliases?: string[]
   notes?: string
   /** Units that suit this food, most natural first. See the schema for why. */
@@ -105,8 +110,24 @@ type SourceFood = {
 
 /** Fetch from whichever source the options name. */
 async function fetchSource(options: ResolveOptions): Promise<SourceFood> {
-  if ([options.fdcId, options.slvId, options.willysId].filter(Boolean).length !== 1) {
-    throw new Error(`"${options.id}": ange exakt ett av fdcId, slvId och willysId.`)
+  if ([options.fdcId, options.slvId, options.willysId, options.citygrossId].filter(Boolean).length !== 1) {
+    throw new Error(`"${options.id}": ange exakt ett av fdcId, slvId, willysId och citygrossId.`)
+  }
+  if (options.citygrossId) {
+    const product = await getCitygrossProduct(options.citygrossId, {
+      refresh: options.refresh ?? false,
+      density: options.density ?? null,
+      nameHint: options.name,
+    })
+    return {
+      fdcId: product.id,
+      dataType: CITYGROSS_DATA_TYPE,
+      description: product.description,
+      per100g: product.per100g,
+      portions: [],
+      note: product.basisNote,
+      imageUrl: product.imageUrl,
+    }
   }
   if (options.willysId) {
     const product = await getWillysProduct(options.willysId, {
@@ -187,6 +208,9 @@ export async function resolveIntoPantry(
   // An entry switched to its Willys product (migrate-to-willys.ts, the picker)
   // refreshes from that product, whatever source a seed or draft still names —
   // otherwise a --refresh would quietly move it back to the table record.
+  if (existing?.fdcDataType === CITYGROSS_DATA_TYPE && !options.citygrossId) {
+    options = { ...options, citygrossId: String(existing.fdcId), willysId: undefined, slvId: undefined, fdcId: undefined }
+  }
   if (existing?.fdcDataType === WILLYS_DATA_TYPE && !options.willysId) {
     console.warn(`  ${options.id}: sparad som Willys ${existing.fdcId} — uppdateras därifrån, inte från ${options.slvId ? `Livsmedelsverket ${options.slvId}` : `USDA ${options.fdcId}`}`)
     options = {
@@ -207,6 +231,9 @@ export async function resolveIntoPantry(
   if (!image && food.dataType === WILLYS_DATA_TYPE && food.imageUrl) {
     image = await savePackshot(food.imageUrl, options.id, options.name, food.fdcId)
   }
+  if (!image && food.dataType === CITYGROSS_DATA_TYPE && food.imageUrl) {
+    image = await savePackshot(food.imageUrl, options.id, options.name, food.fdcId, citygrossUrl(food.fdcId))
+  }
   if (!image && options.photoQuery) {
     // Optional: without PEXELS_API_KEY the ingredient is saved without a photo.
     image = await fetchPhotoFor(options.photoQuery, options.id, options.name, 0, {
@@ -224,7 +251,10 @@ export async function resolveIntoPantry(
     fdcId: food.fdcId,
     fdcDataType: food.dataType,
     fdcDescription: food.description,
-    per100g: food.per100g,
+    // Meat on the bone is counted by the weight with the bone: the new label is scaled by the same eaten share.
+    per100g: existing?.edibleShare ? scaleToGrams(food.per100g, existing.edibleShare * 100) : food.per100g,
+    ...(existing?.edibleShare ? { edibleShare: existing.edibleShare } : {}),
+    ...(existing?.unitGrams ? { unitGrams: existing.unitGrams } : {}),
     portions,
     units: options.units ?? existing?.units ?? [],
     defaultQuantity: options.defaultQuantity ?? existing?.defaultQuantity ?? 100,
@@ -257,6 +287,8 @@ export async function savePackshot(
   id: string,
   name: string,
   willysId: number,
+  /** The product page, when the packshot is not Willys' (a Citygross product). */
+  pageUrl: string = productUrl(willysId),
 ): Promise<PantryIngredient['image']> {
   // t_1000 is refused by the image server; 500 px is plenty for a card.
   const bytes = await downloadImage(url.replace(/t_\d+/, 't_500'))
@@ -270,9 +302,11 @@ export async function savePackshot(
     alt: name,
     photographer: null,
     photographerUrl: null,
-    sourceUrl: productUrl(willysId),
+    sourceUrl: pageUrl,
   }
 }
+
+const citygrossUrl = (id: number) => sourceUrl(CITYGROSS_DATA_TYPE, id)
 
 /**
  * Swedish name to an ASCII slug: "Färsk ingefära" -> "farsk-ingefara".

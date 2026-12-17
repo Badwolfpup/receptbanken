@@ -6,6 +6,8 @@ import type { Aisles, CatalogShelf, Goods, PantryIngredient, Plan, PlanEntry, Re
 import type { Choice, PlanOp } from './plan.ts'
 import { EMPTY_HOME, type Home } from './home.ts'
 import type { Extra, ExtraOp, RecentExtra } from './extras.ts'
+import type { Shop } from './stores.ts'
+import type { Cooking } from './cooking.ts'
 
 /**
  * The phone's copy of the recipe bank (docs/mobilapp-plan.html, steg 1).
@@ -25,13 +27,21 @@ export type Package = {
   goods?: Goods['goods']
   /** The shop order (data/gangar.json); null from a PC without one. */
   aisles: Aisles | null
+  /** Citygross' order (data/gangar-citygross.json); absent from an older PC. */
+  citygrossAisles?: Aisles | null
+  /** Saved Willys ingredients the user's Willys does not sell; absent from an older PC. */
+  notAtWillys?: string[]
   plan: Plan
   /** The shopping list's extra varor, shared with the web app; absent from an older PC. */
   extras?: Extra[]
   images: { file: string; version: string }[]
 }
 
-export type Stored = Package & { fetchedAt: string }
+/**
+ * `builtIn`: the shared app's own package (scripts/dela.ts, 2026-12-17), read from the APK. There is
+ * no PC then: the week and the extra varor are kept on the phone alone.
+ */
+export type Stored = Package & { fetchedAt: string; builtIn?: true }
 
 export type Progress = { done: number; total: number }
 
@@ -52,6 +62,9 @@ const NOT_SHOPPING = 'handla-inte.json'
 const BASKET = 'korg.json'
 /** Aisles corrected in the shop: line key → aisle id. */
 const OWN_AISLES = 'gangar-egna.json'
+const OWN_AISLES_CITYGROSS = 'gangar-egna-citygross.json'
+/** The store the shopping list is sorted for (mobile/stores.ts). */
+const SHOP = 'butik.json'
 /**
  * Extra varor: the PC's list as last heard from it and the changes not yet sent;
  * the phone-only list of the version before the PC kept them (moved over once);
@@ -63,6 +76,8 @@ const EXTRAS_PHONE_ONLY = 'extra.json'
 const RECENT_EXTRAS = 'extra-senaste.json'
 /** What is at home: always, and this trip's exceptions. */
 const HOME = 'hemma.json'
+/** Laga-läget: the dish on the stove, its step and timers (mobile/cooking.ts). */
+const COOKING = 'laga.json'
 /** Photos fetched at once; the PC and the Wi-Fi both cope with more, this is plenty. */
 const PARALLEL = 4
 
@@ -111,12 +126,12 @@ export async function sendQueue(
     try {
       const response =
         op.kind === 'put'
-          ? await fetch(`${base}/api/plan`, {
+          ? await fetch(`${base}/api/plan?meals=1`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(op.entry),
             })
-          : await fetch(`${base}/api/plan/${op.date}`, { method: 'DELETE' })
+          : await fetch(`${base}/api/plan/${op.date}${op.meal === 'lunch' ? '/lunch' : ''}?meals=1`, { method: 'DELETE' })
       if (response.ok) entries = ((await response.json()) as { plan: Plan }).plan.entries
       else if (response.status !== 400) break
       sent.push(op.id)
@@ -135,6 +150,16 @@ export const loadOwnAisles = async (): Promise<Record<string, string>> =>
   (await readJson<Record<string, string>>(OWN_AISLES)) ?? {}
 
 export const saveOwnAisles = (own: Readonly<Record<string, string>>) => writeJson(OWN_AISLES, own)
+
+/** "Gång" corrections are per store: an item moved at Willys stays where it is at Citygross. */
+export const loadOwnAislesCitygross = async (): Promise<Record<string, string>> =>
+  (await readJson<Record<string, string>>(OWN_AISLES_CITYGROSS)) ?? {}
+
+export const saveOwnAislesCitygross = (own: Readonly<Record<string, string>>) => writeJson(OWN_AISLES_CITYGROSS, own)
+
+export const loadShop = async (): Promise<Shop> => ((await readJson<Shop>(SHOP)) === 'citygross' ? 'citygross' : 'willys')
+
+export const saveShop = (shop: Shop) => writeJson(SHOP, shop)
 
 export const loadKnownExtras = (): Promise<Extra[] | null> => readJson<Extra[]>(EXTRAS_KNOWN)
 
@@ -182,6 +207,14 @@ export async function sendExtraQueue(
   return { sent, items }
 }
 
+/** The dish being cooked in laga-läget, or null. */
+export const loadCooking = (): Promise<Cooking | null> => readJson<Cooking>(COOKING)
+
+export const saveCooking = (cooking: Cooking | null) =>
+  cooking
+    ? writeJson(COOKING, cooking)
+    : Filesystem.deleteFile({ path: COOKING, directory: DIR }).catch(() => undefined)
+
 export const loadRecentExtras = async (): Promise<RecentExtra[]> => (await readJson<RecentExtra[]>(RECENT_EXTRAS)) ?? []
 
 export const saveRecentExtras = (recent: readonly RecentExtra[]) => writeJson(RECENT_EXTRAS, recent)
@@ -195,8 +228,28 @@ export const loadHome = async (): Promise<Home> => ({ ...EMPTY_HOME, ...(await r
 
 export const saveHome = (home: Home) => writeJson(HOME, home)
 
+/** What a PC has sent wins; without one, the package built into a shared app. */
 export const loadStored = async (): Promise<Stored | null> =>
-  (await readJson<Stored>(PACKAGE)) ?? (await readJson<Stored>(PACKAGE_NEW))
+  (await readJson<Stored>(PACKAGE)) ?? (await readJson<Stored>(PACKAGE_NEW)) ?? (await loadBuiltIn())
+
+/** The built-in package's folder in the app's own assets; its photos are shown straight from there. */
+const BUILT_IN = 'inbyggt'
+export const BUILT_IN_IMAGES = `${BUILT_IN}/bilder/`
+
+/**
+ * Never copied into storage, so a newer shared app brings its newer recipes by itself. Only a
+ * shared build has one (VITE_INBYGGT, set by scripts/mobile-apk.ts).
+ */
+async function loadBuiltIn(): Promise<Stored | null> {
+  if (!import.meta.env.VITE_INBYGGT) return null
+  try {
+    const response = await fetch(`${BUILT_IN}/paket.json`)
+    const pkg = (await response.json()) as Package
+    return { ...pkg, fetchedAt: pkg.createdAt, builtIn: true }
+  } catch {
+    return null
+  }
+}
 
 /** Where the WebView loads a stored photo from: this plus the photo's file name. */
 export async function imageBase(): Promise<string> {
@@ -206,7 +259,8 @@ export async function imageBase(): Promise<string> {
 
 export async function update(address: string, onProgress: (p: Progress) => void): Promise<Stored> {
   const base = `http://${address.trim()}`
-  const response = await fetch(`${base}/api/mobil/paket`)
+  // ?meals=1: this app knows lunches; the PC keeps them from older versions.
+  const response = await fetch(`${base}/api/mobil/paket?meals=1`)
   if (!response.ok) throw new Error(`Datorn svarade ${response.status}: ${await response.text()}`)
   const pkg = (await response.json()) as Package
   if (!Array.isArray(pkg.recipes) || !Array.isArray(pkg.images) || !Array.isArray(pkg.shelves)) {

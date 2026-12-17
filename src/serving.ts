@@ -1,5 +1,6 @@
 import type { CatalogShelf, PantryIngredient, Recipe } from './schema.ts'
 import { entryFor, isServingBase, sideAtSameKcal, SERVING_KINDS, shelvesFor } from './pickerOptions.ts'
+import { swapTitle } from './title.ts'
 
 /**
  * What a dish is eaten with, chosen per day in Veckan (`PlanEntry.side`) or per
@@ -33,7 +34,8 @@ export function writtenTab(recipe: Recipe, data: Data): string | null {
 
 /**
  * The recipe with its base swapped to another kind at the same calories, as the
- * recipe page does it. Unchanged when nothing is chosen, or the written kind is.
+ * recipe page does it, and a title that names the base naming the new one
+ * ("Kalops med ris och rödbetor"). Unchanged when nothing is chosen, or the written kind is.
  */
 export function withSide(recipe: Recipe, side: string | undefined, data: Data): Recipe {
   if (!side || side === writtenTab(recipe, data)) return recipe
@@ -43,7 +45,11 @@ export function withSide(recipe: Recipe, side: string | undefined, data: Data): 
   if (!row || !entry) return recipe
   const swapped = sideAtSameKcal(row, entryFor(row, data.pantry)?.id, row.computed.kcal, entry)
   if (!swapped) return recipe
-  return { ...recipe, ingredients: recipe.ingredients.map((r, i) => (i === index ? swapped : r)) }
+  return {
+    ...recipe,
+    title: swapTitle(recipe.title, entryFor(row, data.pantry), entry),
+    ingredients: recipe.ingredients.map((r, i) => (i === index ? swapped : r)),
+  }
 }
 
 /** "ris" → "med ris", for a line under a dish; null when nothing was swapped. */

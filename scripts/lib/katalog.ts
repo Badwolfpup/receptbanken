@@ -8,12 +8,13 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { FRUKOST_PATH, IMAGES_DIR, KATALOG_DIR } from './paths.ts'
+import { AISLES_PATH, FRUKOST_PATH, IMAGES_DIR, KATALOG_DIR } from './paths.ts'
 import { INGREDIENT_IMAGE_SUBDIR, findBySource, pantryPath, savePantryEntry, slugifySwedish } from './pantry.ts'
 import { numericId, productUrl } from './willys.ts'
 import { shelfIngredient } from '../../src/katalog.ts'
 import { overridesFor, resolveGrams } from '../../src/units.ts'
 import {
+  AislesSchema,
   BreakfastConfigSchema,
   CatalogShelfSchema,
   type BreakfastConfig,
@@ -91,7 +92,24 @@ export function promoteFromShelf(
     image = { file, source: 'willys', alt: draft.name, photographer: null, photographerUrl: null, sourceUrl: productUrl(id) }
   }
 
-  return { entry: savePantryEntry({ ...draft, id: slug, image }), created: true }
+  const entry = savePantryEntry({ ...draft, id: slug, image })
+  keepShelfAisle(shelfId, entry)
+  return { entry, created: true }
+}
+
+/**
+ * A shelf with its own aisle (frysta grönsaker in Frysdisken) whose products save under a
+ * category that places them elsewhere (grönsaker → Frukt och grönt): the new ingredient gets
+ * the shelf's aisle in data/gangar.json `byIngredient`, as CLAUDE.md asks for a new ingredient.
+ */
+function keepShelfAisle(shelfId: string, entry: PantryIngredient): void {
+  if (!existsSync(AISLES_PATH)) return
+  const aisles = AislesSchema.parse(JSON.parse(readFileSync(AISLES_PATH, 'utf8')))
+  const aisle = aisles.byShelf[shelfId]
+  if (!aisle || aisles.byIngredient[entry.id] || aisles.byCategory[entry.category] === aisle) return
+  const next = { ...aisles, byIngredient: { ...aisles.byIngredient, [entry.id]: aisle } }
+  writeFileSync(`${AISLES_PATH}.tmp`, `${JSON.stringify(next, null, 2)}\n`)
+  renameSync(`${AISLES_PATH}.tmp`, AISLES_PATH)
 }
 
 export const JARS = ['overnightOats', 'chiapudding', 'filYoghurt', 'smoothie'] as const

@@ -13,6 +13,7 @@ type DraftItem = {
   fdcId?: number
   slvId?: number
   willysId?: string
+  citygrossId?: string
   quantity: number
   unit: string
   grams?: number
@@ -45,7 +46,9 @@ function toDraftItem(ingredient: Ingredient, pantryIds: Map<string, string>): Dr
         ? { slvId: ingredient.fdcId }
         : ingredient.fdcDataType === 'Willys'
           ? { willysId: String(ingredient.fdcId) }
-          : { fdcId: ingredient.fdcId }
+          : ingredient.fdcDataType === 'Citygross'
+            ? { citygrossId: String(ingredient.fdcId) }
+            : { fdcId: ingredient.fdcId }
   const item: DraftItem = pantryId
     ? { pantryId, quantity: ingredient.quantity, unit: ingredient.unit }
     : {
@@ -87,11 +90,25 @@ export function syncDraftFromRecipe(recipe: Recipe): boolean {
 
   const next = {
     ...draft,
+    // The title follows a swapped ingredient (src/title.ts), so it is the app's to change too.
+    title: recipe.title,
     servings: recipe.servings,
     ingredients: recipe.ingredients.map((ingredient) => toDraftItem(ingredient, pantryIds)),
     steps: recipe.steps,
+    ...(recipe.airfryerSteps || 'airfryerSteps' in draft ? { airfryerSteps: recipe.airfryerSteps } : {}),
     // "Tillbehör att välja": add-recipe takes them from the draft, so they must follow edits too.
     ...(recipe.toppings.length > 0 || 'toppings' in draft ? { toppings: recipe.toppings } : {}),
+    // The marinade chosen with Byt: the rows above are already its rows, this names it.
+    ...(recipe.marinade
+      ? { marinade: { id: recipe.marinade.id, forGrams: recipe.marinade.forGrams } }
+      : 'marinade' in draft
+        ? { marinade: undefined }
+        : {}),
+    ...(recipe.sauce
+      ? { sauce: { id: recipe.sauce.id, forPortions: recipe.sauce.forPortions } }
+      : 'sauce' in draft
+        ? { sauce: undefined }
+        : {}),
   }
 
   const serialized = `${JSON.stringify(next, null, 2)}\n`

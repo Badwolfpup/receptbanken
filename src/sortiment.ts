@@ -77,6 +77,7 @@ function productItem(shelf: CatalogShelf, p: ShelfProduct): CatalogItem {
     item: {
       name,
       shelf: shelf.id,
+      code: p.code,
       ...(shelf.ingredient?.category ? { category: shelf.ingredient.category } : {}),
       ...(p.image ? { image: p.image } : {}),
     },

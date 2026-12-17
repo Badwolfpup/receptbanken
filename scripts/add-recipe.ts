@@ -20,10 +20,13 @@ import { recipePath } from './lib/paths.ts'
 import { getFood as getUsdaFood } from './lib/usda.ts'
 import { getFood as getSlvFood, SLV_DATA_TYPE } from './lib/slv.ts'
 import { getProduct as getWillysProduct, WILLYS_DATA_TYPE } from './lib/willys.ts'
+import { getProduct as getCitygrossProduct, CITYGROSS_DATA_TYPE } from './lib/citygross.ts'
 import { loadPantry, resolveIntoPantry, slugifySwedish } from './lib/pantry.ts'
 import { existsSync as entryExists } from 'node:fs'
 import { pantryPath, type ResolveOptions } from './lib/pantry.ts'
 import { blendParts, withBeefPercent } from '../src/blend.ts'
+import { PARTS, marinadeCopy, noSauce, partAmounts, partIndex, sauceCopy, type PartKind } from '../src/parts.ts'
+import { loadPart } from './lib/parts.ts'
 
 /**
  * File a newly resolved ingredient under data/ingredients/ — unless an entry
@@ -72,6 +75,8 @@ const DraftIngredientSchema = z
     slvId: z.number().int().positive().optional(),
     /** …a Willys product code (`scripts/willys.ts search`) for a branded product's own label… */
     willysId: z.string().min(1).optional(),
+    /** …a Citygross product code (`scripts/citygross.ts search`) for what Willys does not sell… */
+    citygrossId: z.string().min(1).optional(),
     /** …or a USDA fdcId (`scripts/usda.ts search`) where Livsmedelsverket has nothing. */
     fdcId: z.number().int().positive().optional(),
     /** Override when USDA has no usable portion for the unit. Requires gramsNote. */
@@ -89,11 +94,11 @@ const DraftIngredientSchema = z
       .refine((v) => v !== 'ATT NAMNGE', 'ge delen ett namn (receptapi.ts importera lämnade "ATT NAMNGE")')
       .optional(),
   })
-  .refine((v) => [v.pantryId, v.slvId, v.willysId, v.fdcId].filter(Boolean).length === 1, {
-    message: 'ange exakt ett av "pantryId", "slvId", "willysId" och "fdcId"',
+  .refine((v) => [v.pantryId, v.slvId, v.willysId, v.citygrossId, v.fdcId].filter(Boolean).length === 1, {
+    message: 'ange exakt ett av "pantryId", "slvId", "willysId", "citygrossId" och "fdcId"',
   })
   .refine((v) => Boolean(v.pantryId) || Boolean(v.name), {
-    message: '"name" krävs när ingrediensen anges med slvId, willysId eller fdcId',
+    message: '"name" krävs när ingrediensen anges med slvId, willysId, citygrossId eller fdcId',
   })
 
 const DraftSchema = z.object({
@@ -109,9 +114,19 @@ const DraftSchema = z.object({
   origin: RecipeSchema.shape.origin.optional(),
   ingredients: z.array(DraftIngredientSchema).min(1),
   steps: z.array(z.string().min(1)).min(1),
+  /** The air fryer's step list, when the dish can be made there (see RecipeSchema.airfryerSteps). */
+  airfryerSteps: z.array(z.string().min(1)).min(1).optional(),
   notes: z.string().optional(),
   /** Quick-pick toppings on the recipe page, amount per portion (see RecipeSchema.toppings). */
   toppings: RecipeSchema.shape.toppings.optional(),
+  /**
+   * A swappable marinade (data/marinader/<id>.json) for `forGrams` of meat as bought. Without
+   * rows under "Marinad" the marinade's own are put in, scaled; with them (a draft synced
+   * from the app) they are used as written. Name and steps are copied from the file.
+   */
+  marinade: z.object({ id: SlugSchema, forGrams: z.number().positive() }).optional(),
+  /** A swappable sauce (data/saser/<id>.json) for `forPortions` portions, the same way; id null is "Ingen sås". */
+  sauce: z.object({ id: SlugSchema.nullable(), forPortions: z.number().positive() }).optional(),
   /** Pexels search terms. Omit to leave the recipe without a photo. */
   photoQuery: z.string().optional(),
   /** Nth search result, when the first one is wrong. */
@@ -157,9 +172,15 @@ async function buildIngredients(draft: Draft): Promise<Ingredient[]> {
         ? pantry.find((p) => p.fdcId === item.slvId && p.fdcDataType === SLV_DATA_TYPE)
         : item.willysId
           ? pantry.find((p) => p.fdcId === numericWillysId(item.willysId!) && p.fdcDataType === WILLYS_DATA_TYPE)
-          : pantry.find(
-              (p) => p.fdcId === item.fdcId && p.fdcDataType !== SLV_DATA_TYPE && p.fdcDataType !== WILLYS_DATA_TYPE,
-            )
+          : item.citygrossId
+            ? pantry.find((p) => p.fdcId === numericWillysId(item.citygrossId!) && p.fdcDataType === CITYGROSS_DATA_TYPE)
+            : pantry.find(
+                (p) =>
+                  p.fdcId === item.fdcId &&
+                  p.fdcDataType !== SLV_DATA_TYPE &&
+                  p.fdcDataType !== WILLYS_DATA_TYPE &&
+                  p.fdcDataType !== CITYGROSS_DATA_TYPE,
+              )
 
     for (const alt of item.alternatives ?? []) {
       if (!pantry.some((p) => p.id === alt)) {
@@ -206,6 +227,28 @@ async function buildIngredients(draft: Draft): Promise<Ingredient[]> {
           name: item.name!,
           category: 'okategoriserad',
           willysId: product.code,
+        })
+      }
+    } else if (item.citygrossId) {
+      const product = await getCitygrossProduct(item.citygrossId, { nameHint: item.name }).catch((error: Error) => {
+        throw new Error(`"${item.name}" (citygrossId ${item.citygrossId}): ${error.message}`)
+      })
+      source = {
+        name: item.name!,
+        fdcId: product.id,
+        dataType: CITYGROSS_DATA_TYPE,
+        description: product.description,
+        per100g: product.per100g,
+        portions: [],
+        overrides: {},
+        cached: false,
+      }
+      if (!dryRun) {
+        await fileNew({
+          id: slugifySwedish(item.name!),
+          name: item.name!,
+          category: 'okategoriserad',
+          citygrossId: product.code,
         })
       }
     } else if (item.slvId) {
@@ -305,7 +348,9 @@ async function buildIngredients(draft: Draft): Promise<Ingredient[]> {
         ? 'SLV'
         : source.dataType === WILLYS_DATA_TYPE
           ? 'Willys'
-          : 'USDA'
+          : source.dataType === CITYGROSS_DATA_TYPE
+            ? 'Citygross'
+            : 'USDA'
     const flag = source.dataType === 'Branded' ? '  [branded]' : ''
     console.log(
       `  ${source.name} → ${grams} g → ${computed.kcal} kcal  [${marker}] ${source.description}${flag}`,
@@ -356,6 +401,20 @@ async function main(): Promise<void> {
     ? RecipeSchema.parse(JSON.parse(readFileSync(target, 'utf8')))
     : null
 
+  // Swappable parts: the file must exist; a draft with no rows under the part gets the file's, scaled.
+  const marinade = draft.marinade ? loadPart('marinade', draft.marinade.id) : null
+  if (draft.marinade && !marinade) throw new Error(`Ingen marinad "${draft.marinade.id}" i data/marinader/.`)
+  const sauce = draft.sauce?.id ? loadPart('sauce', draft.sauce.id) : null
+  if (draft.sauce?.id && !sauce) throw new Error(`Ingen sås "${draft.sauce.id}" i data/saser/.`)
+  const fill = (kind: PartKind, file: NonNullable<typeof marinade> | NonNullable<typeof sauce>, amount: number) => {
+    const section = PARTS[kind].section
+    if (draft.ingredients.some((r) => r.section === section)) return
+    const rows = partAmounts(kind, file, amount).map((r) => ({ ...r, section }))
+    draft.ingredients.splice(partIndex(draft.ingredients, (r) => r.section, kind), 0, ...rows)
+  }
+  if (marinade && draft.marinade) fill('marinade', marinade, draft.marinade.forGrams)
+  if (sauce && draft.sauce) fill('sauce', sauce, draft.sauce.forPortions)
+
   console.log(`\nResolving ${draft.ingredients.length} ingredients...\n`)
   const ingredients = await buildIngredients(draft)
 
@@ -365,8 +424,8 @@ async function main(): Promise<void> {
   if (existing?.meta.source === 'user-edited' && !force) {
     const shape = (list: readonly Ingredient[]) =>
       list.map((i) => `${i.section ? `[${i.section}] ` : ''}${i.name}: ${i.quantity} ${i.unit} (${i.grams} g)`)
-    const before = shape(existing.ingredients)
-    const after = shape(ingredients)
+    const before = [...shape(existing.ingredients), `marinad: ${existing.marinade?.id ?? 'ingen'}`, `sås: ${existing.sauce?.id ?? 'ingen'}`]
+    const after = [...shape(ingredients), `marinad: ${draft.marinade?.id ?? 'ingen'}`, `sås: ${draft.sauce?.id ?? 'ingen'}`]
     if (before.length !== after.length || before.some((row, i) => row !== after[i])) {
       const diff = [
         ...before.filter((row) => !after.includes(row)).map((row) => `  receptet har: ${row}`),
@@ -408,8 +467,11 @@ async function main(): Promise<void> {
     origin: draft.origin ?? existing?.origin ?? null,
     ingredients,
     steps: draft.steps,
+    ...(draft.airfryerSteps ? { airfryerSteps: draft.airfryerSteps } : {}),
     notes: draft.notes ?? '',
     toppings: draft.toppings ?? [],
+    marinade: marinade && draft.marinade ? marinadeCopy(marinade, draft.marinade.forGrams) : null,
+    sauce: draft.sauce ? (sauce ? sauceCopy(sauce, draft.sauce.forPortions) : noSauce(draft.sauce.forPortions)) : null,
     nutrition: deriveNutrition(ingredients, draft.servings),
     meta: {
       createdAt: existing?.meta.createdAt ?? today(),

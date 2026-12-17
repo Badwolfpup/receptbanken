@@ -9,15 +9,17 @@ type Props = {
   title: string
   /** Short labels of where each recipe already is ("Fre", "Någon dag"), for the card corner. */
   placedAt: ReadonlyMap<string, string[]>
+  /** Chosen from Veckan's Lunch: the lunch dishes first, as a shelf of their own. */
+  lunchFirst: boolean
   onOpen: (recipeId: string) => void
   onClose: () => void
 }
 
-/** Meal tags every main dish carries; as chips they would select everything. */
+/** The meal tags: lunch is a shelf of its own on the Lunch tab, not a chip. */
 const HIDDEN_TAGS = new Set(['middag', 'lunch'])
 
 /** Every plannable recipe as a card, with search and the recipes' tags as chips (all must match). */
-export function RecipeBrowser({ recipes, image, title, placedAt, onOpen, onClose }: Props) {
+export function RecipeBrowser({ recipes, image, title, placedAt, lunchFirst, onOpen, onClose }: Props) {
   const [query, setQuery] = useState('')
   const [tags, setTags] = useState<string[]>([])
   const chips = useMemo(() => {
@@ -29,11 +31,28 @@ export function RecipeBrowser({ recipes, image, title, placedAt, onOpen, onClose
   const shown = recipes.filter(
     (r) => (!needle || r.title.toLowerCase().includes(needle)) && tags.every((t) => r.tags.includes(t)),
   )
+  // On the Lunch tab (2026-12-05, the user): "Lunchrecept" first, then "Middagsrecept".
+  const shelves: { heading: string | null; recipes: Recipe[] }[] = lunchFirst
+    ? [
+        {
+          heading: 'Lunchrecept',
+          recipes: shown.filter((r) => r.tags.includes('lunch')),
+        },
+        {
+          heading: 'Middagsrecept',
+          recipes: shown.filter((r) => !r.tags.includes('lunch')),
+        },
+      ].filter((shelf) => shelf.recipes.length > 0)
+    : [{ heading: null, recipes: shown }]
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-paper">
       <header className="pt-safe flex items-center border-b border-ink px-4">
-        <button type="button" onClick={onClose} className="py-3 pr-4 font-sans text-[0.8rem] tracking-[0.12em] text-ink-soft uppercase">
+        <button
+          type="button"
+          onClick={onClose}
+          className="py-3 pr-4 font-sans text-[0.8rem] tracking-[0.12em] text-ink-soft uppercase"
+        >
           ← Veckan
         </button>
       </header>
@@ -64,35 +83,48 @@ export function RecipeBrowser({ recipes, image, title, placedAt, onOpen, onClose
           })}
         </div>
 
-        <ul className="mt-4 mb-6 grid grid-cols-2 gap-x-3 gap-y-4">
-          {shown.map((recipe) => {
-            const placed = placedAt.get(recipe.id)
-            return (
-              <li key={recipe.id}>
-                <button type="button" onClick={() => onOpen(recipe.id)} className="block w-full text-left">
-                  <span className="relative block">
-                    {recipe.image ? (
-                      <img src={image(recipe.image.file)} alt="" className="aspect-[4/3] w-full bg-rule object-cover" />
-                    ) : (
-                      <span className="block aspect-[4/3] w-full bg-rule/40" />
-                    )}
-                    {placed && (
-                      <span className="absolute top-0 right-0 bg-accent px-2 py-1 font-sans text-[0.72rem] font-semibold text-paper">
-                        {placed.join(', ')}
+        {shelves.map((shelf) => (
+          <section key={shelf.heading ?? 'alla'}>
+            {shelf.heading && (
+              <h2 className="mt-6 border-b border-ink pb-1.5 font-display text-lg font-medium text-ink">
+                {shelf.heading}
+              </h2>
+            )}
+            <ul className="mt-4 mb-6 grid grid-cols-2 gap-x-3 gap-y-4">
+              {shelf.recipes.map((recipe) => {
+                const placed = placedAt.get(recipe.id)
+                return (
+                  <li key={recipe.id}>
+                    <button type="button" onClick={() => onOpen(recipe.id)} className="block w-full text-left">
+                      <span className="relative block">
+                        {recipe.image ? (
+                          <img
+                            src={image(recipe.image.file)}
+                            alt=""
+                            className="aspect-[4/3] w-full bg-rule object-cover"
+                          />
+                        ) : (
+                          <span className="block aspect-[4/3] w-full bg-rule/40" />
+                        )}
+                        {placed && (
+                          <span className="absolute top-0 right-0 bg-accent px-2 py-1 font-sans text-[0.72rem] font-semibold text-paper">
+                            {placed.join(', ')}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <span className="mt-1.5 line-clamp-2 min-h-[2lh] font-sans text-[0.88rem] leading-snug text-ink">
-                    {recipe.title}
-                  </span>
-                  <span className="numerals font-sans text-[0.78rem] font-semibold text-accent">
-                    {formatKcal(recipe.nutrition.perServing.kcal)} kcal
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+                      <span className="mt-1.5 line-clamp-2 min-h-[2lh] font-sans text-[0.88rem] leading-snug text-ink">
+                        {recipe.title}
+                      </span>
+                      <span className="numerals font-sans text-[0.78rem] font-semibold text-accent">
+                        {formatKcal(recipe.nutrition.perServing.kcal)} kcal
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
         {shown.length === 0 && <p className="mt-6 font-sans text-[0.9rem] text-ink-soft">Inget recept matchar.</p>}
       </div>
     </div>

@@ -10,10 +10,17 @@ titles, ingredient names, steps, tags, notes — is Swedish, with a decimal comm
 
 ## First time: set the bank up with the user
 
-**If `data/recipes/` is empty, this is a new bank.** Before anything else, offer to set it up, and
+**If `data/recipes/` is empty, or "The user's choices" at the end is still blank, this is a new bank.** Before anything else, offer to set it up, and
 lead the conversation yourself — the user should not need to read this file or the README. Ask one
 thing at a time, explain in a sentence why you ask, and write the answers down as you go:
 
+0. **Start empty or with a data package?** Ask whether someone has given them a `Receptbanken-data.zip`
+   (recipes, ingredients, shelves and photos from another bank). If so, unpack it over this folder so its
+   `data/` and `drafts/` land on the ones here — only in a new bank, since files with the same name are
+   replaced — then run `npm run validate` after the install. The shop, brands, portions and aisle order in
+   it are the sharer's: go through steps 2–4 anyway, and change what differs. Step 5 can then be choosing
+   among the recipes that came along. Recipes already there
+   in a bank that is not set up means the package is unpacked: do the same.
 1. **Install and start.** Check `node --version` (20 or later), run `npm install`, then
    `npm run dev`, and tell the user to open http://127.0.0.1:8273. On Windows, offer
    `autostart-install.ps1` (starts the server at logon) and `desktop-shortcut.ps1`.
@@ -67,6 +74,9 @@ unless the user asks.
   goes through `scripts/lib/willys.ts`, which spaces requests 2–3 s apart and stops at the first
   403/429/HTML answer; never run two Willys processes at once, never crawl the store. A draft uses
   `willysId: "100008803_ST"`.
+- **Citygross** (`scripts/citygross.ts`) — the same kind of label, for what Willys lacks; same manners.
+  A draft uses `citygrossId`. The phone's list can be sorted for either store (`data/gangar.json`,
+  `data/gangar-citygross.json`: the aisles in the order the user walks them).
 - **USDA FoodData Central** (`scripts/usda.ts`) — fallback for spices and what the Swedish table
   lacks; needs `USDA_API_KEY`. Dataset order Foundation → SR Legacy → Survey → Branded. Prefer
   energy 2047 (Atwater General) over 2048. USDA misroutes many requests to its website: a 404 with
@@ -108,6 +118,23 @@ it is the point (`ugn`, `airfryer`, `slow cooker`) and the kitchen (`husman`, `i
 steps: "X° varmluft (X+25° över-/undervärme)". Slugs are ASCII. Drafts are committed; the app keeps
 them in sync when the user edits a recipe.
 
+**Steps follow the portions.** The app scales the ingredient list, never the step text, so a step never
+states a count or amount that depends on the number of portions: "forma 2 biffar per portion", or point
+at the row ("hälften av smöret"). Times, temperatures and "högst fyra åt gången" may stay.
+
+**Oven and air fryer.** A dish that works in both, for a user with an air fryer, gets a whole step list
+of its own in `airfryerSteps` beside `steps` (the oven's); the app shows two tabs, Ugn | Airfryer. Look
+the times up rather than halving the oven's.
+
+**Swappable marinades and sauces** live in `data/marinader/` and `data/saser/` (`MarinadeSchema`,
+`SauceSchema`; `scripts/delar.ts`). A recipe names one with `marinade` / `sauce` in the draft and has the
+rows under "Marinad" / "Sås"; its own steps must hold for any of them. `toppings` on a recipe lists extras
+to choose with a press (korv med bröd, a sandwich).
+
+**Meat on the bone** is weighed with the bone: the entry's `edibleShare` is the eaten part, and its
+per-100 g values are the label times that share. **`unitGrams`** on an entry is the user's own weighing
+("1 dl väger 97 g") and beats every other source — never second-guess it.
+
 When looking a dish up on the web, search in its language of origin for how it is really made, and
 in Swedish for how Swedes eat it.
 
@@ -136,12 +163,16 @@ bowl. A new bank has none; set it up with the user from what they eat, then `npm
 ## Phone app (optional)
 
 `mobile/` is a Capacitor Android app for the shop: the week, "har hemma" and the shopping list
-aisle by aisle, synced with the PC over the home network (a second listener on port 8274; reads,
+aisle by aisle, and a cooking mode with timers, synced with the PC over the home network (a second listener on port 8274; reads,
 plus the plan and the extra items). Build with `npm run mobile:apk` (JDK 21 and the Android SDK);
 the APK is signed with a key in `~/.receptbanken-nyckel/` created once — back it up, never put it
 in the repo. A ready APK may be attached to the repo's Releases. The phone asks for the PC's
 address the first time; the PC needs a firewall rule for port 8274 on the private network, which
 the user creates themselves.
+
+`npm run dela` builds an app with this bank's recipes and photos inside, for people without a PC part,
+and a data package for those who start their own bank. It needs `data/dela.json` (the folder the files
+go to, the signing key's folder) and leaves out the profile, weights, plan and shopping list.
 
 ## Look and conventions
 
@@ -162,6 +193,7 @@ npm run validate     # check every recipe and ingredient; run after any change t
 npm run build        # typecheck + production build
 npm run demo:build   # the static demo (made-up data) → dist-demo/
 npm run mobile:apk   # the phone app → mobile/apk/Receptbanken.apk
+npm run dela         # share this bank: an app with the data built in + a data package (see scripts/dela.ts)
 npx tsx scripts/slv.ts search "<ord>" | show <nummer>
 npx tsx scripts/willys.ts search "<ord>" | show <kod>
 npx tsx scripts/usda.ts search "<query>" | show <fdcId>

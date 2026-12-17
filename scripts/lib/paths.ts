@@ -20,6 +20,10 @@ export const RECEPTKO_PATH = join(DATA_DIR, 'receptko.json')
 export const APK_DIR = join(ROOT, 'mobile', 'apk')
 /** The phone's shop order: aisles, a default per category, exceptions per ingredient. */
 export const AISLES_PATH = join(DATA_DIR, 'gangar.json')
+/** Citygross' walking order (2026-11-28); the phone switches between the two. */
+export const CITYGROSS_AISLES_PATH = join(DATA_DIR, 'gangar-citygross.json')
+/** The two stores' icons, under data/images/ (their trademarks: kept out of the public copy). */
+export const STORE_LOGOS = ['butiker/willys.png', 'butiker/citygross.png']
 /** Varor without a brand that matters (tandkräm), with an example packshot each. */
 export const GOODS_PATH = join(DATA_DIR, 'varor.json')
 /** Extra varor on the shopping list, shared by the web app and the phone. */

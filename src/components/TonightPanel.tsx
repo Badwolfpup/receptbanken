@@ -29,7 +29,8 @@ export function TonightPanel({ recipes, dailyTarget }: Props) {
   const now = new Date()
   const today = isoLocal(now)
   const days = windowDays(now)
-  const entryFor = new Map(plan.entries.map((e) => [e.date, e]))
+  // Dinners only: the front page is about tonight; lunches are in Veckan's own tab.
+  const entryFor = new Map(plan.entries.filter((e) => !e.meal).map((e) => [e.date, e]))
   const dayName = (iso: string) => {
     const offset = Math.round((fromIso(iso).getTime() - fromIso(today).getTime()) / 86_400_000)
     return offset === 0 ? 'I kväll' : offset === 1 ? 'I morgon' : WEEKDAYS[fromIso(iso).getDay()]!

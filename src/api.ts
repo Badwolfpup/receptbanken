@@ -6,6 +6,10 @@ import {
   PlanSchema,
   BreakfastConfigSchema,
   CatalogShelfSchema,
+  MarinadeSchema,
+  SauceSchema,
+  type Marinade,
+  type Sauce,
   RecipeQueueSchema,
   ShoppingExtrasSchema,
   GoodsSchema,
@@ -16,6 +20,7 @@ import {
   type CatalogShelf,
   type Plan,
   type PlanEntry,
+  type Meal,
   type Recipe,
   type PantryIngredient,
   type Profile,
@@ -139,6 +144,32 @@ export async function loadShelf(id: string): Promise<CatalogShelf> {
   return CatalogShelfSchema.parse(body.shelf)
 }
 
+/** Every marinade, fetched once per page load (they change only when Claude writes one). */
+let marinadesOnce: Promise<Marinade[]> | null = null
+export function loadMarinades(): Promise<Marinade[]> {
+  marinadesOnce ??= fetch('/api/marinader')
+    .then(unwrap)
+    .then((body) => (body as { marinades: unknown[] }).marinades.map((m) => MarinadeSchema.parse(m)))
+    .catch((e: unknown) => {
+      marinadesOnce = null
+      throw e
+    })
+  return marinadesOnce
+}
+
+/** Every sauce, the same way. */
+let saucesOnce: Promise<Sauce[]> | null = null
+export function loadSauces(): Promise<Sauce[]> {
+  saucesOnce ??= fetch('/api/saser')
+    .then(unwrap)
+    .then((body) => (body as { sauces: unknown[] }).sauces.map((s) => SauceSchema.parse(s)))
+    .catch((e: unknown) => {
+      saucesOnce = null
+      throw e
+    })
+  return saucesOnce
+}
+
 /** Every shelf, fetched once per page load — the recipe page asks on each visit. */
 let shelvesOnce: Promise<CatalogShelf[]> | null = null
 export function loadShelves(): Promise<CatalogShelf[]> {
@@ -161,6 +192,24 @@ export type FrukostSlot =
  * Save a shelf product as an ingredient (or get the one already saved for it),
  * optionally adding it to a frukost builder slot. Returns the new config then.
  */
+/**
+ * What one of a unit weighs, for a saved ingredient ("1 dl gräddfil = 97 g"): saved on it for new
+ * rows; with `everywhere`, every other recipe's rows in that unit are re-weighed on the server.
+ */
+export async function setUnitGrams(
+  id: string,
+  request: { unit: string; grams: number; everywhere: boolean; except: string },
+): Promise<{ ingredient: PantryIngredient; recipes: { id: string; title: string; before: number; after: number }[] }> {
+  const body = (await unwrap(
+    await fetch(`/api/ingredients/${encodeURIComponent(id)}/vikt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    }),
+  )) as { ingredient: unknown; recipes: { id: string; title: string; before: number; after: number }[] }
+  return { ingredient: PantryIngredientSchema.parse(body.ingredient), recipes: body.recipes }
+}
+
 export async function promoteProduct(request: {
   shelf: string
   code: string
@@ -330,13 +379,13 @@ export async function saveFrukost(config: BreakfastConfig): Promise<BreakfastCon
 }
 
 export async function loadPlan(): Promise<Plan> {
-  const body = (await unwrap(await fetch('/api/plan'))) as { plan: unknown }
+  const body = (await unwrap(await fetch('/api/plan?meals=1'))) as { plan: unknown }
   return PlanSchema.parse(body.plan)
 }
 
 export async function savePlanEntry(entry: PlanEntry): Promise<Plan> {
   const body = (await unwrap(
-    await fetch('/api/plan', {
+    await fetch('/api/plan?meals=1', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(entry),
@@ -345,8 +394,10 @@ export async function savePlanEntry(entry: PlanEntry): Promise<Plan> {
   return PlanSchema.parse(body.plan)
 }
 
-export async function clearPlanEntry(date: string): Promise<Plan> {
-  const body = (await unwrap(await fetch(`/api/plan/${date}`, { method: 'DELETE' }))) as { plan: unknown }
+/** Clear one meal of a day: its dinner, or its lunch. */
+export async function clearPlanEntry(date: string, meal: Meal): Promise<Plan> {
+  const url = `/api/plan/${date}${meal === 'lunch' ? '/lunch' : ''}?meals=1`
+  const body = (await unwrap(await fetch(url, { method: 'DELETE' }))) as { plan: unknown }
   return PlanSchema.parse(body.plan)
 }
 

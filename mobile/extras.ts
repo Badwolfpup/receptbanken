@@ -50,6 +50,10 @@ export type ShopLine = ShoppingLine & {
   aisle?: string
   /** Picture under data/images/ when the line has no saved ingredient. */
   image?: string
+  /** A shelf product's Willys code: which stores sell it (mobile/stores.ts). */
+  code?: string
+  /** A vara from data/varor.json (tandkräm…): sold everywhere. */
+  vara?: true
 }
 
 /** What a line's aisle correction is kept under: the saved ingredient, or the name, so it sticks. */
@@ -74,6 +78,8 @@ export function extraLines(extras: readonly Extra[], pantry: readonly PantryIngr
       ...(extra.shelf ? { shelf: extra.shelf } : {}),
       ...(extra.aisle ? { aisle: extra.aisle } : {}),
       ...(extra.image ? { image: extra.image } : {}),
+      ...(extra.code ? { code: extra.code } : {}),
+      ...(!extra.pantryId && !extra.shelf && extra.aisle ? { vara: true as const } : {}),
     }
   })
 }

@@ -4,10 +4,18 @@ import { formatAmounts } from '../src/shoppingList.ts'
 import { aisleList, aisleOf, byAisle } from './aisles.ts'
 import { keepScreenOn } from './store.ts'
 import { lineRef, type ShopLine } from './extras.ts'
+import { SHOPS, type Shop } from './stores.ts'
+import { ShopLogos } from './ShopLogos.tsx'
+import { Leftovers } from './Leftovers.tsx'
 
 type Props = {
   lines: readonly ShopLine[]
   pantry: readonly PantryIngredient[]
+  /** The store the list is sorted for, and the stores each line can be bought in. */
+  shop: Shop
+  shopsOf: (line: ShopLine) => Shop[]
+  onShop: (shop: Shop) => void
+  /** The chosen store's walking order. */
   aisles: Aisles | null
   /** Aisles corrected in the shop, line key → aisle id. */
   ownAisles: Readonly<Record<string, string>>
@@ -17,17 +25,21 @@ type Props = {
   /** A corrected aisle, keyed by lineRef. */
   onAisle: (ref: string, aisle: string) => void
   onAdd: () => void
-  onDone: () => void
+  /** End the trip; `keep` are the lines not in the basket to buy another time. */
+  onDone: (keep: ShopLine[]) => void
   onClose: () => void
 }
 
 /**
  * Handla (steg 4): what is left to buy, aisle by aisle in the order the user walks
- * their Willys. A tap puts a line in the basket, where it drops to the bottom; the
- * screen stays on while this is open. "Klar med handlingen" ends the trip.
+ * the store chosen at the top (Willys or Citygross, 2026-11-28); each line shows the
+ * stores that sell it. A tap puts a line in the basket, where it drops to the bottom; the
+ * screen stays on while this is open. "Klar med handlingen" ends the trip — through "Inte i
+ * korgen" (Leftovers.tsx) when anything is left, so nothing unticked is deleted unasked.
  */
-export function ShopList({ lines, pantry, aisles, ownAisles, basket, image, onBasket, onAisle, onAdd, onDone, onClose }: Props) {
+export function ShopList({ lines, pantry, shop, shopsOf, onShop, aisles, ownAisles, basket, image, onBasket, onAisle, onAdd, onDone, onClose }: Props) {
   const [moving, setMoving] = useState<ShopLine | null>(null)
+  const [leftovers, setLeftovers] = useState(false)
 
   useEffect(() => {
     void keepScreenOn(true)
@@ -56,6 +68,7 @@ export function ShopList({ lines, pantry, aisles, ownAisles, basket, image, onBa
           aria-pressed={checked}
           className={`flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left ${checked ? 'opacity-40' : ''}`}
         >
+          <ShopLogos shops={shopsOf(line)} image={image} />
           {picture ? (
             <img
               src={image(picture.file)}
@@ -95,7 +108,24 @@ export function ShopList({ lines, pantry, aisles, ownAisles, basket, image, onBa
         </span>
       </header>
       <div className="flex-1 overflow-y-auto px-4 pb-6">
-        <h1 className="wonk mt-5 font-display text-[1.75rem] font-semibold text-ink">Handla</h1>
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <h1 className="wonk font-display text-[1.75rem] font-semibold text-ink">Handla</h1>
+          <div className="flex gap-2" role="radiogroup" aria-label="Affär">
+            {SHOPS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={shop === s.id}
+                aria-label={`Sortera för ${s.name}`}
+                onClick={() => onShop(s.id)}
+                className={`flex size-12 items-center justify-center border-2 bg-white ${shop === s.id ? 'border-ink' : 'border-transparent opacity-45'}`}
+              >
+                <img src={image(s.logo)} alt={s.name} className="size-10 object-contain font-sans text-[0.6rem]" />
+              </button>
+            ))}
+          </div>
+        </div>
         {lines.length === 0 && <p className="mt-3 font-sans text-[0.9rem] text-ink-soft">Inget att köpa, allt finns hemma.</p>}
         {byAisle(left, aisles, ownAisles).map(({ aisle, lines: here }) => (
           <section key={aisle.id}>
@@ -128,7 +158,8 @@ export function ShopList({ lines, pantry, aisles, ownAisles, basket, image, onBa
         <button
           type="button"
           onClick={() => {
-            if (window.confirm('Klar med handlingen? Korgen töms, och rätterna och varorna du handlat bockas av.')) onDone()
+            if (left.length > 0) setLeftovers(true)
+            else if (window.confirm('Klar med handlingen? Korgen töms och rätterna bockas av.')) onDone([])
           }}
           className="mb-3 w-full border border-ink py-3 font-sans text-[0.95rem] text-ink"
         >
@@ -136,10 +167,23 @@ export function ShopList({ lines, pantry, aisles, ownAisles, basket, image, onBa
         </button>
       </footer>
 
+      {leftovers && (
+        <Leftovers
+          lines={left}
+          pantry={pantry}
+          image={image}
+          onBack={() => setLeftovers(false)}
+          onDone={(keep) => {
+            setLeftovers(false)
+            onDone(keep)
+          }}
+        />
+      )}
+
       {moving && (
         <div className="fixed inset-0 z-50 flex items-end bg-ink/40" onClick={() => setMoving(null)}>
           <div className="pb-safe w-full bg-paper px-4 pt-4" onClick={(e) => e.stopPropagation()}>
-            <p className="font-sans text-[0.8rem] text-ink-soft">Var ligger {moving.name.toLowerCase()} i din affär?</p>
+            <p className="font-sans text-[0.8rem] text-ink-soft">Var ligger {moving.name.toLowerCase()} på {SHOPS.find((s) => s.id === shop)!.name}?</p>
             <ul className="mt-2 mb-3">
               {aisleList(aisles).map((aisle) => {
                 const on = aisleOf(moving, aisles, ownAisles) === aisle.id

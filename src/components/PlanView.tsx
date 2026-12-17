@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { imageUrl, loadPlan, loadShelves, savePlanEntry, clearPlanEntry } from '../api.ts'
-import type { CatalogShelf, PantryIngredient, Plan, PlanEntry, Recipe } from '../schema.ts'
+import { MEALS, mealOf, withMeal, type CatalogShelf, type Meal, type PantryIngredient, type Plan, type PlanEntry, type Recipe } from '../schema.ts'
 import { sideNote, withSide } from '../serving.ts'
 import { formatKcal } from '../format.ts'
 import { bandVerdict } from '../bands.ts'
@@ -17,8 +17,19 @@ type Props = {
   pantry: readonly PantryIngredient[]
 }
 
+/** The tab's name, and the word for a row's time ("kvällar", "luncher"). */
+const MEAL_NAME: Record<Meal, { tab: string; rows: string }> = {
+  middag: { tab: 'Middag', rows: 'kvällar' },
+  lunch: { tab: 'Lunch', rows: 'luncher' },
+}
+
 export function PlanView({ recipes, pantry }: Props) {
   const [plan, setPlan] = useState<Plan | null>(null)
+  /**
+   * Middag or Lunch (2026-12-05, the user: lunch now and then, a tab of its own; otherwise
+   * the same). Every row, move and tick below is the chosen meal's; the shopping list is both.
+   */
+  const [meal, setMeal] = useState<Meal>('middag')
   const [error, setError] = useState<string | null>(null)
   const [savingDate, setSavingDate] = useState<string | null>(null)
   /** A move or a push down is being written, one day at a time. */
@@ -29,6 +40,9 @@ export function PlanView({ recipes, pantry }: Props) {
   const [picking, setPicking] = useState<string | null>(null)
   /** A recipe opened with "Visa" in the picker, shown over it until Tillbaka or Välj. */
   const [previewing, setPreviewing] = useState<string | null>(null)
+  /** The dish's title with the evening's side: "Kalops med ris och rödbetor". */
+  const sideTitle = (recipe: Recipe, side: string | undefined): string =>
+    withSide(recipe, side, { pantry, shelves }).title
 
   useEffect(() => {
     loadPlan().then(setPlan, (e: Error) => setError(e.message))
@@ -45,12 +59,16 @@ export function PlanView({ recipes, pantry }: Props) {
 
   /**
    * The overlay's cards: every dish that can be planned, with its photo and
-   * kcal per portion. Its tags are the chips — without middag and lunch, which
-   * nearly every dish carries and so filter nothing.
+   * kcal per portion. Its tags are the chips — without middag and lunch, the meals.
+   * On the Lunch tab the dishes tagged lunch come first, a shelf of their own
+   * ("Lunchrecept", then "Middagsrecept"; 2026-12-05, the user).
    */
   const pickerOptions: PickerOption[] = useMemo(
     () =>
-      sorted.map((r) => {
+      (meal === 'lunch'
+        ? [...sorted.filter((r) => r.tags.includes('lunch')), ...sorted.filter((r) => !r.tags.includes('lunch'))]
+        : sorted
+      ).map((r) => {
         const src = imageUrl(r)
         return {
           id: r.id,
@@ -59,16 +77,19 @@ export function PlanView({ recipes, pantry }: Props) {
           kcal: r.nutrition.perServing.kcal,
           per: 'per portion',
           tags: r.tags.filter((t) => t !== 'middag' && t !== 'lunch'),
+          ...(meal === 'lunch' ? { section: r.tags.includes('lunch') ? 'Lunchrecept' : 'Middagsrecept' } : {}),
         }
       }),
-    [sorted],
+    [sorted, meal],
   )
 
   const now = new Date()
   const days = windowDays(now)
   const today = isoLocal(now)
   const tomorrow = isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const entryFor = new Map((plan?.entries ?? []).map((e) => [e.date, e]))
+  const entriesOf = (m: Meal) =>
+    new Map((plan?.entries ?? []).filter((e) => mealOf(e) === m).map((e) => [e.date, e]))
+  const entryFor = entriesOf(meal)
 
   const planned = days.filter((d) => entryFor.has(d)).length
   /*
@@ -79,8 +100,11 @@ export function PlanView({ recipes, pantry }: Props) {
    * when it has a dish (tonightDate).
    */
   const tonight = days[0] !== today ? today : null
-  const rows = tonight ? [tonight, ...days] : days
-  const history = (plan?.entries ?? []).filter((e) => e.date < today).reverse()
+  const dinnerRows = tonight ? [tonight, ...days] : days
+  // A lunch has no "I kväll": after the cut-off today's lunch is past.
+  const rowsOf = (m: Meal) => (m === 'middag' ? dinnerRows : days)
+  const rows = rowsOf(meal)
+  const history = (plan?.entries ?? []).filter((e) => e.date < today && mealOf(e) === meal).reverse()
 
   /*
    * The Handla tick and the portions are stored on the plan entry, shared with the
@@ -109,12 +133,16 @@ export function PlanView({ recipes, pantry }: Props) {
     if (!entry || n < 1 || n > 20) return
     await save({ ...entry, portions: n })
   }
-  const shoppingDays: ShoppingDay[] = rows.flatMap((date) => {
-    const entry = entryFor.get(date)
-    const recipe = byId.get(entry?.recipeId ?? '')
-    return recipe && shopping(date)
-      ? [{ recipe: withSide(recipe, entry?.side, { pantry, shelves }), portions: portionsOn(date) }]
-      : []
+  // The shopping list is both meals' ticked dishes, whichever tab is open.
+  const shoppingDays: ShoppingDay[] = MEALS.flatMap((m) => {
+    const entries = entriesOf(m)
+    return rowsOf(m).flatMap((date) => {
+      const entry = entries.get(date)
+      const recipe = byId.get(entry?.recipeId ?? '')
+      return entry && recipe && entry.shop !== false
+        ? [{ recipe: withSide(recipe, entry.side, { pantry, shelves }), portions: entry.portions ?? 1 }]
+        : []
+    })
   })
 
   /*
@@ -134,7 +162,7 @@ export function PlanView({ recipes, pantry }: Props) {
       let next = plan
       for (const [date, entry] of moves) {
         if (entry) next = await savePlanEntry({ ...entry, date })
-        else if (entryFor.has(date)) next = await clearPlanEntry(date)
+        else if (entryFor.has(date)) next = await clearPlanEntry(date, meal)
       }
       if (next) setPlan(next)
     } catch (e) {
@@ -181,11 +209,11 @@ export function PlanView({ recipes, pantry }: Props) {
     setError(null)
     try {
       if (recipeId === '') {
-        setPlan(await clearPlanEntry(date))
+        setPlan(await clearPlanEntry(date, meal))
       } else {
         const recipe = byId.get(recipeId)
         if (!recipe) return
-        setPlan(await savePlanEntry({ date, recipeId, title: recipe.title }))
+        setPlan(await savePlanEntry(withMeal({ date, recipeId, title: recipe.title }, meal)))
       }
     } catch (e) {
       setError((e as Error).message)
@@ -204,9 +232,28 @@ export function PlanView({ recipes, pantry }: Props) {
 
   return (
     <div className="max-w-4xl">
+      <div className="mb-4 flex gap-1" role="tablist" aria-label="Måltid">
+        {MEALS.map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={meal === m}
+            onClick={() => {
+              setMeal(m)
+              setPicking(null)
+            }}
+            className={`rounded-full px-4 py-1.5 font-sans text-[0.95rem] transition-colors ${
+              meal === m ? 'bg-accent font-semibold text-paper' : 'text-ink-soft hover:bg-sunk hover:text-ink'
+            }`}
+          >
+            {MEAL_NAME[m].tab}
+          </button>
+        ))}
+      </div>
       <p className="numerals font-sans text-[0.95rem] text-ink-soft">
         <span className="text-[1.6rem] font-bold text-teal">{planned}</span>
-        <span className="text-ink-faint"> / {DAYS}</span> kvällar planerade
+        <span className="text-ink-faint"> / {DAYS}</span> {MEAL_NAME[meal].rows} planerade
         {planned < DAYS && (
           <span className="text-ink-faint">. {DAYS - planned} tomma, behövs det något nytt?</span>
         )}
@@ -264,9 +311,10 @@ export function PlanView({ recipes, pantry }: Props) {
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-sans text-[0.98rem] font-medium text-ink group-hover/card:text-accent">
-                        {recipe.title}
+                        {sideTitle(recipe, entry?.side)}
                       </span>
-                      {sideNote(entry?.side, { pantry, shelves }) && (
+                      {/* A title that names its base says the chosen side itself; the note is for the rest. */}
+                      {sideTitle(recipe, entry?.side) === recipe.title && sideNote(entry?.side, { pantry, shelves }) && (
                         <span className="block font-sans text-[0.8rem] text-ink-faint">
                           {sideNote(entry?.side, { pantry, shelves })}
                         </span>
@@ -277,7 +325,7 @@ export function PlanView({ recipes, pantry }: Props) {
                     type="button"
                     onClick={() => setPicking(date)}
                     disabled={savingDate === date}
-                    aria-label={`Byt middag ${weekday} ${dateLabel(date)}`}
+                    aria-label={`Byt ${meal} ${weekday} ${dateLabel(date)}`}
                     className="shrink-0 px-2 py-1 font-sans text-[0.8rem] text-ink-faint hover:text-accent disabled:opacity-50"
                   >
                     Byt
@@ -286,7 +334,7 @@ export function PlanView({ recipes, pantry }: Props) {
                     type="button"
                     onClick={() => void choose(date, '')}
                     disabled={savingDate === date}
-                    aria-label={`Ta bort middag ${weekday} ${dateLabel(date)}`}
+                    aria-label={`Ta bort ${meal} ${weekday} ${dateLabel(date)}`}
                     className="shrink-0 px-2 py-1 font-sans text-[0.8rem] text-ink-faint hover:text-accent disabled:opacity-50"
                   >
                     Ta bort
@@ -297,7 +345,7 @@ export function PlanView({ recipes, pantry }: Props) {
                   type="button"
                   onClick={() => setPicking(date)}
                   disabled={savingDate === date}
-                  aria-label={`Middag ${weekday} ${dateLabel(date)}`}
+                  aria-label={`${MEAL_NAME[meal].tab} ${weekday} ${dateLabel(date)}`}
                   className={`group/card flex w-full min-w-0 items-center gap-3 rounded-[14px] border-[1.5px] p-1.5 text-left transition-colors disabled:opacity-50 ${
                     entry ? 'border-rule hover:border-accent' : 'border-dashed border-rule hover:border-accent'
                   }`}
@@ -373,7 +421,7 @@ export function PlanView({ recipes, pantry }: Props) {
 
       {picking && (
         <ProductPicker
-          title={`Middag ${WEEKDAYS[fromIso(picking).getDay()]!.toLowerCase()} ${dateLabel(picking)}`}
+          title={`${MEAL_NAME[meal].tab} ${WEEKDAYS[fromIso(picking).getDay()]!.toLowerCase()} ${dateLabel(picking)}`}
           options={pickerOptions}
           selected={entryFor.get(picking)?.recipeId ?? null}
           none={{
@@ -482,17 +530,17 @@ function MoveButtons({
     )
   return (
     <div className="grid grid-cols-2 place-items-center">
-      {button(`Flytta upp ${day}`, 'Byt plats med kvällen ovanför', onUp, 'M5 12l5-5 5 5')}
+      {button(`Flytta upp ${day}`, 'Byt plats med dagen ovanför', onUp, 'M5 12l5-5 5 5')}
       {button(
         `Dra upp: ta bort ${day} och flytta resten ett steg upp`,
-        'Dra upp: den här kvällen tas bort och alla kvällar efter flyttas ett steg upp',
+        'Dra upp: den här dagen töms och alla dagar efter flyttas ett steg upp',
         onPull,
         'M10 16V7M6 10.5l4-4 4 4M5 3.5h10',
       )}
-      {button(`Flytta ner ${day}`, 'Byt plats med kvällen nedanför', onDown, 'M5 8l5 5 5-5')}
+      {button(`Flytta ner ${day}`, 'Byt plats med dagen nedanför', onDown, 'M5 8l5 5 5-5')}
       {button(
-        `Skjut ner: tom kväll ${day}, flytta resten ett steg ner`,
-        'Skjut ner: tom kväll här, den här och alla kvällar efter flyttas ett steg ner',
+        `Skjut ner: tom dag ${day}, flytta resten ett steg ner`,
+        'Skjut ner: tom dag här, den här och alla dagar efter flyttas ett steg ner',
         onPush,
         'M10 4v9M6 9.5l4 4 4-4M5 16.5h10',
       )}

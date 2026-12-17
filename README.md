@@ -33,6 +33,10 @@ cd receptbanken
 att banken är tom och leder dig genom resten: installation, ett eventuellt kalorimål, hur du äter,
 vilken butik du handlar i och ett första recept.
 
+Har du fått ett datapaket (`Receptbanken-data.zip`) av någon? Packa upp det i mappen `receptbanken`
+innan du börjar, så finns den personens recept, varor och bilder där från start. Utan paket börjar du
+med en tom bank. Assistenten frågar vilket du vill.
+
 Vill du bara starta appen själv:
 
 ```bash

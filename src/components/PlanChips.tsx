@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { clearPlanEntry, loadPlan, savePlanEntry } from '../api.ts'
-import type { Plan, Recipe } from '../schema.ts'
+import { MEALS, mealOf, withMeal, type Meal, type Plan, type Recipe } from '../schema.ts'
 import { WEEKDAYS, dateLabel, fromIso, windowDays } from '../planDays.ts'
 
 type Props = {
@@ -10,10 +10,12 @@ type Props = {
 /**
  * The Veckan window as seven chips on a recipe page: put this recipe on a day,
  * or take it off again. A day held by another recipe asks before replacing it.
+ * Middag or Lunch above the chips (2026-12-05): the chips are that meal's.
  */
 export function PlanChips({ recipe }: Props) {
   const [plan, setPlan] = useState<Plan | null>(null)
   const [saving, setSaving] = useState(false)
+  const [meal, setMeal] = useState<Meal>('middag')
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -22,21 +24,22 @@ export function PlanChips({ recipe }: Props) {
 
   if (!plan) return error ? <p className="mt-6 font-sans text-[0.8rem] text-over">Kunde inte hämta Veckan: {error}</p> : null
 
-  const entryFor = new Map(plan.entries.map((e) => [e.date, e]))
+  const entryFor = new Map(plan.entries.filter((e) => mealOf(e) === meal).map((e) => [e.date, e]))
+  const mealWord = meal === 'lunch' ? 'lunch' : 'middag'
 
   const toggle = async (date: string) => {
     const entry = entryFor.get(date)
     if (entry && entry.recipeId !== recipe.id) {
       const day = `${WEEKDAYS[fromIso(date).getDay()]} ${dateLabel(date)}`
-      if (!window.confirm(`${day} har redan ${entry.title}. Byta till ${recipe.title}?`)) return
+      if (!window.confirm(`${day} har redan ${entry.title} till ${mealWord}. Byta till ${recipe.title}?`)) return
     }
     setSaving(true)
     setError(null)
     try {
       setPlan(
         entry?.recipeId === recipe.id
-          ? await clearPlanEntry(date)
-          : await savePlanEntry({ date, recipeId: recipe.id, title: recipe.title }),
+          ? await clearPlanEntry(date, meal)
+          : await savePlanEntry(withMeal({ date, recipeId: recipe.id, title: recipe.title }, meal)),
       )
     } catch (e) {
       setError((e as Error).message)
@@ -48,7 +51,23 @@ export function PlanChips({ recipe }: Props) {
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-2 font-sans text-[0.8rem] text-ink-faint">Veckan</span>
+        <span className="font-sans text-[0.8rem] text-ink-faint">Veckan</span>
+        <span className="mr-2 flex overflow-hidden rounded-full border border-rule" role="radiogroup" aria-label="Måltid">
+          {MEALS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={meal === m}
+              onClick={() => setMeal(m)}
+              className={`rounded-none px-2.5 py-0.5 font-sans text-[0.75rem] transition-colors ${
+                meal === m ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {m === 'lunch' ? 'Lunch' : 'Middag'}
+            </button>
+          ))}
+        </span>
         {windowDays(new Date()).map((date) => {
           const entry = entryFor.get(date)
           const mine = entry?.recipeId === recipe.id
@@ -67,7 +86,7 @@ export function PlanChips({ recipe }: Props) {
               aria-pressed={mine}
               title={
                 mine
-                  ? `${weekday} ${dateLabel(date)}: den här rätten — klicka för att ta bort`
+                  ? `${weekday} ${dateLabel(date)}, ${mealWord}: den här rätten — klicka för att ta bort`
                   : entry
                     ? `${weekday} ${dateLabel(date)}: ${entry.title}`
                     : `${weekday} ${dateLabel(date)}: ledig`

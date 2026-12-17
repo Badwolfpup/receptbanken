@@ -37,10 +37,11 @@ export const formatRecipeCount = (count: number): string =>
  * than "0,5 tsk", and whole numbers should not gain a decimal.
  */
 export function formatQuantity(value: number): string {
-  const fractions: Record<string, string> = {
-    '0.25': '¼', '0.5': '½', '0.75': '¾',
-    '1.5': '1½', '2.5': '2½',
-  }
-  const key = String(Math.round(value * 100) / 100)
-  return fractions[key] ?? decimal.format(value)
+  const fractions: Record<number, string> = { 25: '¼', 50: '½', 75: '¾' }
+  const hundredths = Math.round(value * 100)
+  const whole = Math.floor(hundredths / 100)
+  const part = fractions[hundredths % 100]
+  // Quarters as fractions up to 10 ("1¾ st", "2½ dl"); larger amounts as decimals.
+  if (part && whole < 10) return whole === 0 ? part : `${whole}${part}`
+  return decimal.format(value)
 }

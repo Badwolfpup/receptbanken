@@ -68,12 +68,16 @@ export const EMPTY_NUTRIENTS: Nutrients = {
  * do not overlap in practice — Livsmedelsverket numbers run to ~7 500, USDA's
  * start above 160 000 — but nothing relies on that.
  *
+ * 'Citygross' (2026-11-28) is the label at Citygross, for what Willys does not sell: the same
+ * Axfood product codes (Garant Kapris is 101274037_ST at both), read from citygross.se's own
+ * search JSON (scripts/lib/citygross.ts). A product on Willys stays a Willys entry.
+ *
  * 'Blandning' (2026-11-01) is not a source but a saved ingredient computed from two
  * others: Köttfärs, any share of nötfärs and fläskfärs (`blend` on the entry,
  * `beefPercent` on the row; src/blend.ts). Nothing fetches it; fdcId is a number of its own.
  */
 export const FdcDataTypeSchema = z
-  .enum(['Livsmedelsverket', 'Willys', 'Blandning', 'Foundation', 'SR Legacy', 'Survey (FNDDS)', 'Branded', 'Experimental'])
+  .enum(['Livsmedelsverket', 'Willys', 'Citygross', 'Blandning', 'Foundation', 'SR Legacy', 'Survey (FNDDS)', 'Branded', 'Experimental'])
   .nullable()
 export type FdcDataType = z.infer<typeof FdcDataTypeSchema>
 
@@ -82,6 +86,7 @@ export function sourceUrl(dataType: FdcDataType, id: number): string {
   if (dataType === 'Blandning') return ''
   if (dataType === 'Livsmedelsverket') return `https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetails/${id}`
   if (dataType === 'Willys') return `https://www.willys.se/produkt/${id}_ST`
+  if (dataType === 'Citygross') return `https://www.citygross.se/sok?Q=${id}`
   return `https://fdc.nal.usda.gov/food-details/${id}/nutrients`
 }
 
@@ -209,6 +214,12 @@ export const RecipeSchema = z.object({
       message: 'rader utan rubrik (section) måste stå före rubrikerna',
     }),
   steps: z.array(z.string().min(1)).min(1),
+  /**
+   * The same dish made in the air fryer instead of the oven, as a whole step list of its own
+   * (2026-12-10, the user: two tabs, Ugn | Airfryer, the right instructions at once instead of
+   * an extra last step). Absent when the dish is not made in the air fryer; `steps` is the oven's.
+   */
+  airfryerSteps: z.array(z.string().min(1)).min(1).optional(),
   notes: z.string().default(''),
 
   /**
@@ -220,6 +231,40 @@ export const RecipeSchema = z.object({
   toppings: z
     .array(z.object({ pantryId: SlugSchema, quantity: z.number().positive(), unit: z.string().min(1) }))
     .default([]),
+
+  /**
+   * The marinade the rows under "Marinad" are (src/marinade.ts): a copy of the marinade's
+   * name and steps at the time it was chosen, and the weight of meat it is made for, which
+   * its amounts were scaled to. The rows themselves stay the recipe's truth, so a later
+   * change to the marinade file moves no recipe. Null on a recipe whose marinade is part of
+   * the dish (butter chicken) or that has none.
+   */
+  marinade: z
+    .object({
+      id: SlugSchema,
+      name: z.string().min(1),
+      /** Meat as bought, bone included: the marinade's own `forGrams` is scaled to this. */
+      forGrams: z.number().positive(),
+      steps: z.array(z.string().min(1)).min(1),
+    })
+    .nullable()
+    .default(null),
+
+  /**
+   * The sauce served with it, swappable the same way, rows under "Sås": a copy of its name
+   * and steps and the portions its amounts were scaled to. `id` null is "Ingen sås": no
+   * rows, no steps, the slot kept so one can be chosen again. Null on a recipe whose sauce
+   * is part of the dish (svampsås, a stew) or that has none to swap.
+   */
+  sauce: z
+    .object({
+      id: SlugSchema.nullable(),
+      name: z.string().min(1),
+      forPortions: z.number().positive(),
+      steps: z.array(z.string().min(1)),
+    })
+    .nullable()
+    .default(null),
 
   nutrition: z.object({
     total: NutrientsSchema,
@@ -281,17 +326,24 @@ export const WeightLogSchema = z.object({
 export type WeightLog = z.infer<typeof WeightLogSchema>
 
 // ---------------------------------------------------------------------------
-// Dinner plan
+// The Veckan plan: dinners, and lunches now and then
 // ---------------------------------------------------------------------------
 
 /**
- * One planned dinner. Purely an overview — "what am I cooking this week, and
- * do I need a new recipe?" — so it carries no portions, leftovers or shopping.
- * The title is stored alongside the id so the history stays readable after a
- * recipe is renamed or deleted.
+ * The two meals a day can hold (2026-12-05, the user: lunch now and then, a tab of its
+ * own, otherwise the same). Dinner is the field absent, so every older entry is one.
+ */
+export type Meal = 'middag' | 'lunch'
+export const MEALS: readonly Meal[] = ['middag', 'lunch']
+
+/**
+ * One planned dinner or lunch. The title is stored alongside the id so the history stays
+ * readable after a recipe is renamed or deleted. An entry is identified by (date, meal).
  */
 export const PlanEntrySchema = z.object({
   date: IsoDateSchema,
+  /** 'lunch' for a lunch; absent is dinner. */
+  meal: z.literal('lunch').optional(),
   recipeId: SlugSchema,
   title: z.string().min(1),
   /** Portions eaten that day, for the shopping list; absent is one. Choosing another dish resets it. */
@@ -306,16 +358,31 @@ export const PlanEntrySchema = z.object({
 })
 export type PlanEntry = z.infer<typeof PlanEntrySchema>
 
-export const PlanSchema = z.object({
-  schemaVersion: z.literal(1),
-  /** One dinner per date; kept sorted ascending by the server. Past days are kept as history. */
-  entries: z.array(PlanEntrySchema),
-})
+export const mealOf = (entry: Pick<PlanEntry, 'meal'>): Meal => entry.meal ?? 'middag'
+/** An entry's identity, for maps and queues: the date, plus ":lunch" for a lunch. */
+export const planKey = (date: string, meal: Meal): string => (meal === 'lunch' ? `${date}:lunch` : date)
+export const entryKey = (entry: Pick<PlanEntry, 'date' | 'meal'>): string => planKey(entry.date, mealOf(entry))
+/** The entry with its meal set; dinner leaves the field out. */
+export const withMeal = ({ meal: _, ...entry }: PlanEntry, meal: Meal): PlanEntry =>
+  meal === 'lunch' ? { ...entry, meal } : entry
+/** Ascending by date, lunch before dinner on the same day. */
+export const comparePlanEntries = (a: PlanEntry, b: PlanEntry): number =>
+  a.date.localeCompare(b.date) || (a.meal ? 0 : 1) - (b.meal ? 0 : 1)
+
+export const PlanSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    /** At most one dinner and one lunch per date; kept sorted by the server. Past days are kept as history. */
+    entries: z.array(PlanEntrySchema),
+  })
+  .refine((plan) => new Set(plan.entries.map(entryKey)).size === plan.entries.length, {
+    message: 'Två rätter på samma dag och måltid.',
+  })
 export type Plan = z.infer<typeof PlanSchema>
 
 /**
- * The shop order on the phone (data/gangar.json): the aisles of the user's Willys
- * in the order walked, a default aisle per ingredient category, and the
+ * The shop order on the phone (data/gangar.json for Willys, data/gangar-citygross.json for
+ * Citygross, 2026-11-28): the aisles of the user's store in the order walked, a default aisle per ingredient category, and the
  * ingredients the category does not place (smör is "fett och olja" but in the
  * dairy aisle). Anything unplaced goes to Resten (not the last aisle: Glassdisken is last).
  */
@@ -370,6 +437,8 @@ export const ShoppingExtraSchema = z.object({
   aisle: SlugSchema.optional(),
   /** Under data/images/. */
   image: z.string().max(120).optional(),
+  /** A shelf product's Willys code, so the phone can tell which stores sell it. */
+  code: z.string().regex(/^\d{1,12}(_[A-Z]{2})?$/).optional(),
 })
 export type ShoppingExtra = z.infer<typeof ShoppingExtraSchema>
 
@@ -437,11 +506,20 @@ export const CatalogProductSchema = z.object({
   /** The label's per-portion basis in grams, when it has one (Wasa: one slice). */
   portionGrams: z.number().positive().nullable().optional(),
   /**
-   * Grams per piece set by Claude when the pack does not say: for meat on the bone,
-   * the meat you get from one piece (a klubba ~80 g of ~110 g). Wins over the pack.
+   * Grams per piece set by Claude when the pack does not say; for meat on the bone, the
+   * whole piece as bought (a klubba ~110 g). Wins over the pack.
    */
   pieceGrams: z.number().positive().optional(),
   pieceGramsNote: z.string().optional(),
+  /**
+   * Meat on the bone (2026-11-14, the user): the share of the weight that is eaten, meat and
+   * skin (klubba 0,75). The label is per 100 g eaten; the saved ingredient is counted by the
+   * weight as bought, so its kcal per 100 g are the label's times this.
+   */
+  edibleShare: z.number().min(0.1).max(1).optional(),
+  edibleShareNote: z.string().optional(),
+  /** The word a recipe title uses for it ("kycklingklubbor"), carried to the saved ingredient. */
+  titleName: z.string().min(1).optional(),
   /** File under data/images/katalog/, or null when Willys has no picture. */
   image: z.string().nullable().optional(),
   fetchedAt: IsoDateSchema.optional(),
@@ -503,6 +581,54 @@ export const CatalogShelfSchema = z.object({
   tab: z.string().min(1).optional(),
 })
 export type CatalogShelf = z.infer<typeof CatalogShelfSchema>
+
+// ---------------------------------------------------------------------------
+// Utbytbara delar: marinader (data/marinader/) och såser (data/saser/)
+// ---------------------------------------------------------------------------
+
+/**
+ * A part of a dish a recipe can swap for another (src/parts.ts): a marinade (the user,
+ * 2026-11-14: to vary it between dishes) or a sauce served with it. Written by Claude;
+ * the app only reads them. Choosing one copies its rows, name and steps into the recipe.
+ */
+const PartFileSchema = z.object({
+  schemaVersion: z.literal(1),
+  id: SlugSchema,
+  name: z.string().min(1),
+  description: z.string().default(''),
+  /** Taste, as filter chips: het, söt, rökig, syrlig, örtig, krämig. */
+  tags: z.array(z.string().min(1)).default([]),
+  /** What it suits, also chips: kyckling, fläsk, nöt, lamm, fisk. */
+  suits: z.array(z.string().min(1)).default([]),
+  ingredients: z
+    .array(z.object({ pantryId: SlugSchema, quantity: z.number().positive(), unit: z.string().min(1) }))
+    .min(1),
+  /**
+   * How it is made and used, for any dish: what is grated or chopped, how long, a glaze at
+   * the end, "servera till". The recipe's own steps never mention it.
+   */
+  steps: z.array(z.string().min(1)).min(1),
+  /** A recipe it was taken from, shown with it. */
+  origin: z
+    .object({
+      name: z.string().min(1),
+      url: z.string().url(),
+      rating: z.object({ value: z.number(), count: z.number().int() }).nullable().default(null),
+    })
+    .nullable()
+    .default(null),
+  /** English, for Pexels: what it looks like served (meat in the marinade, cooked; the sauce). */
+  photoQuery: z.string().default(''),
+  image: ImageSchema.nullable().default(null),
+})
+
+/** Amounts for `forGrams` of meat as bought, bone included, scaled to the recipe's. */
+export const MarinadeSchema = PartFileSchema.extend({ forGrams: z.number().positive() })
+export type Marinade = z.infer<typeof MarinadeSchema>
+
+/** Amounts for `forPortions` portions, scaled to the recipe's. */
+export const SauceSchema = PartFileSchema.extend({ forPortions: z.number().positive() })
+export type Sauce = z.infer<typeof SauceSchema>
 
 // ---------------------------------------------------------------------------
 // Receptkö — recipes found in the "Hitta recept" tab, waiting for Claude
@@ -889,6 +1015,24 @@ export const PantryIngredientSchema = z.object({
    */
   density: z.number().positive().nullable().default(null),
   densityNote: z.string().default(''),
+  /**
+   * What one of a unit weighs, typed by the user on the recipe page (2026-11-14: "1 dl
+   * gräddfil väger 97 g"). Beats everything else for that unit — USDA's portions, the piece
+   * weight, the density — because it is the user's own scale. Keyed by the unit as written
+   * in recipes ("dl", "st", "klyfta"); mass units never.
+   */
+  unitGrams: z.record(z.string().min(1), z.number().positive()).optional(),
+  /**
+   * Meat on the bone: counted by the weight as bought, bone included, and `per100g` is already
+   * the label's (per 100 g eaten) times this share. Kept so a refresh scales the new label the
+   * same way and "Byt" between filé and med ben can hold the grams of meat.
+   */
+  edibleShare: z.number().min(0.1).max(1).optional(),
+  /**
+   * The word a recipe title uses for it, lower case ("kycklingben", "ris"), when its name is not
+   * one word (src/title.ts): swapping it in a recipe swaps the word in the title.
+   */
+  titleName: z.string().min(1).optional(),
 
   image: ImageSchema.nullable().default(null),
   notes: z.string().default(''),

@@ -37,8 +37,8 @@ const STEP: Readonly<Record<string, number>> = {
   msk: 0.25,
   tsk: 0.25,
   krm: 0.25,
-  st: 0.5,
-  klyfta: 0.5,
+  st: 0.25,
+  klyfta: 0.25,
 }
 
 export function roundForUnit(quantity: number, unit: string): number {

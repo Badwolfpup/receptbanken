@@ -37,6 +37,8 @@ export type PickerOption = {
   tab?: string
   /** The user's store, when it does not sell this (data/butik.json): hidden until asked for. */
   elsewhere?: string
+  /** What it is made of, one line each ("2 msk Tabasco"): a marinade shows its ingredients on the card. */
+  lines?: string[]
 }
 
 export type PickerTab = { id: string; label: string }
@@ -143,7 +145,7 @@ export function ProductPicker({
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const visible = options.filter((o) => {
-    const text = `${o.name} ${o.detail ?? ''} ${(o.tags ?? []).join(' ')}`.toLowerCase()
+    const text = `${o.name} ${o.detail ?? ''} ${(o.tags ?? []).join(' ')} ${(o.lines ?? []).join(' ')}`.toLowerCase()
     return words.every((w) => text.includes(w)) && [...chips].every((c) => o.tags?.includes(c))
   })
 
@@ -267,6 +269,7 @@ export function ProductPicker({
                       selected={isSelected(selected, o.id)}
                       busy={busy === o.id}
                       onSelect={() => choose(o.id)}
+                      roomForPreview={Boolean(onPreview)}
                     />
                     {onPreview && (
                       // A sibling over the card's corner, not inside it: a button cannot hold a button.
@@ -304,11 +307,14 @@ function OptionCard({
   selected,
   busy,
   onSelect,
+  roomForPreview,
 }: {
   option: PickerOption
   selected: boolean
   busy: boolean
   onSelect: () => void
+  /** The "Visa" button sits over the bottom corner; keep the last line clear of it. */
+  roomForPreview: boolean
 }) {
   return (
     <button
@@ -316,7 +322,7 @@ function OptionCard({
       onClick={onSelect}
       disabled={Boolean(option.disabled) || busy}
       aria-pressed={selected}
-      className={`group block h-full w-full rounded-[18px] bg-raised p-2 text-left transition-shadow disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`group block h-full w-full rounded-[18px] bg-raised p-2 text-left transition-shadow ${roomForPreview ? 'pb-10' : ''} disabled:cursor-not-allowed disabled:opacity-50 ${
         selected ? 'shadow-[0_0_0_2px_var(--accent)]' : 'shadow-[0_0_0_1px_var(--rule)] hover:shadow-[0_0_0_1.5px_var(--accent)]'
       }`}
     >
@@ -351,6 +357,13 @@ function OptionCard({
       )}
       {option.hint && !busy && <p className="mt-0.5 font-sans text-[0.8rem] text-ink-faint">{option.hint}</p>}
       {option.elsewhere && <p className="mt-0.5 font-sans text-[0.8rem] text-ochre">Inte på {option.elsewhere}</p>}
+      {option.lines && option.lines.length > 0 && (
+        <ul className="mt-2 space-y-0.5 border-t border-rule pt-2 font-sans text-[0.8rem] leading-snug text-ink-soft">
+          {option.lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
     </button>
   )
 }

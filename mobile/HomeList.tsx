@@ -4,12 +4,16 @@ import { formatAmounts, lineGroup, type ShoppingLine } from '../src/shoppingList
 /** The category heading, also for a spice the user has said is not always at home. */
 const group = (line: ShoppingLine): string => lineGroup({ ...line, atHome: false })
 import { atHome, toggleAlways, toggleThisTime, usuallyHome, type Home } from './home.ts'
+import type { Shop } from './stores.ts'
+import { ShopLogos } from './ShopLogos.tsx'
 
 type Props = {
   lines: readonly ShoppingLine[]
   pantry: readonly PantryIngredient[]
   home: Home
   image: (file: string) => string
+  /** The stores a line can be bought in (mobile/stores.ts). */
+  shopsOf: (line: ShoppingLine) => Shop[]
   onHome: (home: Home) => void
   /** Extra varor, which skip Har hemma but count towards Handla. */
   extraCount: number
@@ -22,7 +26,7 @@ type Props = {
  * already at home. A tap is this time; "Alltid" is for good, and those lines
  * start ticked in "Brukar finnas hemma" at the bottom.
  */
-export function HomeList({ lines, pantry, home, image, extraCount, onHome, onShop, onClose }: Props) {
+export function HomeList({ lines, pantry, home, image, shopsOf, extraCount, onHome, onShop, onClose }: Props) {
   const toBuy = lines.filter((l) => !usuallyHome(home, l))
   const usual = lines.filter((l) => usuallyHome(home, l))
   const count = lines.filter((l) => !atHome(home, l)).length + extraCount
@@ -43,6 +47,7 @@ export function HomeList({ lines, pantry, home, image, extraCount, onHome, onSho
             aria-pressed={here}
             className={`flex min-w-0 flex-1 items-center gap-3 py-2 text-left ${here ? 'opacity-45' : ''}`}
           >
+            <ShopLogos shops={shopsOf(line)} image={image} />
             <span className="relative shrink-0">
               {entry?.image ? (
                 <img

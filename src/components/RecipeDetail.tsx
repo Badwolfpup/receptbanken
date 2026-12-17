@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { imageUrl, ingredientImage, saveRecipe, deleteRecipe, loadShelves, promoteProduct } from '../api.ts'
+import {
+  imageUrl,
+  imageSrc,
+  ingredientImage,
+  saveRecipe,
+  deleteRecipe,
+  loadShelves,
+  loadMarinades,
+  loadSauces,
+  promoteProduct,
+  setUnitGrams,
+} from '../api.ts'
 import {
   deriveNutrition,
   scaleToGrams,
@@ -9,7 +20,30 @@ import {
   type PantryIngredient,
   type Recipe,
 } from '../schema.ts'
-import { resolveGrams, overridesFor } from '../units.ts'
+import {
+  PARTS,
+  copyAmount,
+  marinadeCopy,
+  noSauce,
+  partRows,
+  sauceCopy,
+  withPartRows,
+  type PartFile,
+  type PartKind,
+} from '../parts.ts'
+import type { Marinade, Sauce } from '../schema.ts'
+import { PartPreview } from './PartPreview.tsx'
+import { PartSteps } from './PartSteps.tsx'
+import { GramsDialog } from './GramsDialog.tsx'
+import { swapTitle } from '../title.ts'
+
+const KINDS: readonly PartKind[] = ['marinade', 'sauce']
+/** The words around each kind on the recipe page. */
+const PART_TEXT = {
+  marinade: { none: null, inTitle: 'I marinaden', note: 'hela marinaden räknas i kalorierna' },
+  sauce: { none: 'Ingen sås', inTitle: 'I såsen', note: 'räknat för receptets portioner' },
+} as const
+import { resolveGrams, overridesFor, normalizeUnit, MASS_TO_GRAMS } from '../units.ts'
 import { formatKcal, formatMinutes, formatServings, formatQuantity, formatAmount } from '../format.ts'
 import { ARCHIVE_HREF, goToList } from '../routing.ts'
 import { IngredientTable, shownQuantity, type TableRow } from './IngredientTable.tsx'
@@ -19,9 +53,12 @@ import { CopyImageButton } from './CopyImageButton.tsx'
 import type { CardSpec } from '../recipeImage.ts'
 import { ProductPicker, Thumb } from './ProductPicker.tsx'
 import { PlanChips } from './PlanChips.tsx'
+import { MethodTabs } from './MethodTabs.tsx'
+import { hasMethods, stepsFor } from '../method.ts'
+import { useMethod } from '../useMethod.ts'
 import { bandText, bandVerdict } from '../bands.ts'
 import { blendParts, withBeefPercent } from '../blend.ts'
-import { isBreakfast } from '../breakfast.ts'
+import { isBreakfast, roundForUnit } from '../breakfast.ts'
 import {
   parseShelfId,
   promptPieceGrams,
@@ -65,6 +102,9 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
    * in front of them, rarely for a lunch box too (2026-10-25; it was 2 before).
    */
   const [cookFor, setCookFor] = useState(DEFAULT_COOK_FOR)
+  /** Ugn or Airfryer over the steps, for a recipe that has both (src/method.ts). */
+  const [method, setMethod] = useMethod()
+  const steps = stepsFor(recipe, method)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,12 +137,19 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       unit: ingredient.unit,
     }))
 
-  const [working, setWorking] = useState<{ source: Recipe; rows: WorkingRow[]; nextKey: number }>(
-    () => ({ source: recipe, rows: initialRows(recipe), nextKey: recipe.ingredients.length + 1 }),
-  )
+  /** The working copy; `parts` are the marinade and sauce on screen, which their "Byt" changes. */
+  type Parts = { marinade: Recipe['marinade']; sauce: Recipe['sauce'] }
+  type Working = { source: Recipe; rows: WorkingRow[]; nextKey: number; parts: Parts }
+  const freshWorking = (from: Recipe): Working => ({
+    source: from,
+    rows: initialRows(from),
+    nextKey: from.ingredients.length + 1,
+    parts: { marinade: from.marinade, sauce: from.sauce },
+  })
+  const [working, setWorking] = useState<Working>(() => freshWorking(recipe))
   // A fresh recipe (navigation or a completed save) discards the working copy.
   if (working.source !== recipe) {
-    setWorking({ source: recipe, rows: initialRows(recipe), nextKey: recipe.ingredients.length + 1 })
+    setWorking(freshWorking(recipe))
   }
 
   const parseAmount = (text: string): number | null => {
@@ -164,6 +211,24 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   }, [])
   const [replacing, setReplacing] = useState<number | null>(null)
 
+  /** The marinades and sauces, for a recipe that has one to swap. A failure only hides "Byt". */
+  const [marinades, setMarinades] = useState<readonly Marinade[]>([])
+  const [sauces, setSauces] = useState<readonly Sauce[]>([])
+  const hasMarinade = recipe.marinade !== null
+  const hasSauce = recipe.sauce !== null
+  useEffect(() => {
+    if (hasMarinade) loadMarinades().then(setMarinades, () => setMarinades([]))
+  }, [hasMarinade])
+  useEffect(() => {
+    if (hasSauce) loadSauces().then(setSauces, () => setSauces([]))
+  }, [hasSauce])
+  const filesOf = (kind: PartKind): readonly PartFile[] => (kind === 'marinade' ? marinades : sauces)
+  const [choosing, setChoosing] = useState<PartKind | null>(null)
+  const [previewing, setPreviewing] = useState<string | null>(null)
+  /** Rows of a swappable part are changed as a whole, never one by one. */
+  const lockedRow = (row: WorkingRow): boolean =>
+    KINDS.some((kind) => working.parts[kind] !== null && row.asWritten.section === PARTS[kind].section)
+
   /**
    * Shelves that can stand in for this row's product: the product is on the
    * shelf, or the shelf names the saved ingredient (raw chicken from
@@ -210,8 +275,10 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           text: row.text,
           unit: row.unit,
           units: entry?.units ?? [row.asWritten.unit],
-          side: sideKinds(row).length > 0,
-          replaceable: shelvesFor(row.asWritten).length > 0,
+          side: !lockedRow(row) && sideKinds(row).length > 0,
+          replaceable: !lockedRow(row) && shelvesFor(row.asWritten).length > 0,
+          locked: lockedRow(row),
+          weighable: entry !== undefined && !blendParts(entry, pantry) && MASS_TO_GRAMS[normalizeUnit(row.unit)] === undefined,
           replacedFrom: wasBefore(row),
           image: entry ? ingredientImage(entry) : null,
           imageTitle: imageTitle(entry),
@@ -243,9 +310,21 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   )
 
   const dirty =
+    working.parts.marinade !== recipe.marinade ||
+    working.parts.sauce !== recipe.sauce ||
     effective.length !== recipe.ingredients.length ||
     effective.some((ingredient, index) => ingredient !== recipe.ingredients[index])
   const nutrition = dirty ? deriveNutrition(effective, recipe.servings) : recipe.nutrition
+
+  /**
+   * The title as the rows now have it: a row the recipe had whose product was swapped (Byt, or
+   * the base under Till servering) swaps its word in the title — "Kycklingklubbor med sötpotatis"
+   * becomes "Kycklingben med sötpotatis". Saved with the rows (src/title.ts).
+   */
+  const shownTitle = working.rows.reduce((title, row) => {
+    const written = row.key <= recipe.ingredients.length ? recipe.ingredients[row.key - 1] : undefined
+    return written ? swapTitle(title, pantryFor(written), pantryFor(row.asWritten)) : title
+  }, recipe.title)
 
   /** Köttfärs at another share of nötfärs: the grams stay, the calories follow (src/blend.ts). */
   const setBlend = (key: number, beefPercent: number) =>
@@ -339,7 +418,8 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
    */
   const replacedRow = (row: WorkingRow, entry: PantryIngredient, sameGrams = false): WorkingRow | null => {
     const current = priceRow(row)
-    const ingredient = sameGrams ? withProductSameGrams(current, entry) : withProduct(current, entry)
+    const fromShare = pantryFor(row.asWritten)?.edibleShare ?? 1
+    const ingredient = sameGrams ? withProductSameGrams(current, entry, fromShare) : withProduct(current, entry)
     if (!ingredient) return null
     return {
       key: row.key,
@@ -398,6 +478,47 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
     if (entry && row && entry.id !== pantryFor(row.asWritten)?.id) replaceProduct(key, entry, sameGrams)
     setReplacing(null)
   }
+
+  /** The row whose "Vad väger det?" is open, and what saving it did elsewhere. */
+  const [weighing, setWeighing] = useState<number | null>(null)
+  const [weighNote, setWeighNote] = useState<string | null>(null)
+
+  /**
+   * The user's weight for one of a row's unit: saved on the ingredient (and, ticked, moved into
+   * every other recipe's rows in that unit by the server); here the row — or, ticked, every row
+   * of it in that unit — is re-weighed on screen, to be saved with Spara ändringar.
+   */
+  const saveGrams = (key: number, grams: number, everywhere: boolean) =>
+    run(async () => {
+      const row = working.rows.find((r) => r.key === key)
+      const entry = row && pantryFor(row.asWritten)
+      if (!row || !entry) return
+      const unit = priceRow(row).unit
+      const result = await setUnitGrams(entry.id, { unit, grams, everywhere, except: recipe.id })
+      onIngredientSaved(result.ingredient)
+      const weighed = result.ingredient
+      setWorking((prev) => ({
+        ...prev,
+        rows: prev.rows.map((r) => {
+          const current = priceRow(r)
+          const same = r.key === key || (everywhere && pantryFor(r.asWritten)?.id === weighed.id && current.unit === unit)
+          if (!same) return r
+          const resolved = resolveGrams(current.quantity, unit, weighed.name, weighed.portions, overridesFor(weighed))
+          const asWritten = {
+            ...current,
+            grams: resolved.grams,
+            conversionNote: resolved.note,
+            computed: scaleToGrams(current.per100g, resolved.grams),
+          }
+          return { ...r, asWritten, text: undefined, unit }
+        }),
+      }))
+      setWeighNote(
+        result.recipes.length === 0
+          ? null
+          : `Även ändrat i ${result.recipes.map((c) => `${c.title} (${formatKcal(c.before)} → ${formatKcal(c.after)} kcal)`).join(', ')}.`,
+      )
+    })
 
   const deleteRow = (key: number) =>
     setWorking((prev) => ({ ...prev, rows: prev.rows.filter((row) => row.key !== key) }))
@@ -459,17 +580,137 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
     })
   }
 
+  /**
+   * Each marinade and sauce priced for this recipe: its rows for the recipe's amount (grams
+   * of meat, portions), kcal per portion, and the lines its card lists at the portions being
+   * cooked — so what is missing at home shows before choosing. Left out if a row will not resolve.
+   */
+  type PartChoice = { file: PartFile; rows: Ingredient[]; kcal: number }
+  const partChoices = useMemo(() => {
+    const priced = (kind: PartKind): PartChoice[] => {
+      const slot = working.parts[kind]
+      if (!slot) return []
+      const amount = copyAmount(kind, slot)
+      return filesOf(kind).flatMap((file) => {
+        try {
+          const rows = partRows(kind, file, amount, pantry)
+          return [{ file, rows, kcal: rows.reduce((sum, r) => sum + r.computed.kcal, 0) / recipe.servings }]
+        } catch {
+          return []
+        }
+      })
+    }
+    return { marinade: priced('marinade'), sauce: priced('sauce') }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marinades, sauces, working.parts, pantry, recipe.servings])
+
+  const partLine = (row: Ingredient): string => {
+    const quantity = scale === 1 ? row.quantity : roundForUnit(row.quantity * scale, row.unit)
+    return `${formatQuantity(quantity)} ${row.unit} ${row.name}`
+  }
+
+  /**
+   * Swap a whole part: its rows where the old ones were (or where such a part goes), its name
+   * and steps. Null is "Ingen sås": the rows go, the slot stays. Saved with Spara ändringar.
+   */
+  const choosePart = (kind: PartKind, id: string | null) => {
+    const slot = working.parts[kind]
+    if (!slot) return
+    const choice = id === null ? null : partChoices[kind].find((c) => c.file.id === id)
+    if (id !== null && !choice) return
+    const amount = copyAmount(kind, slot)
+    const section = PARTS[kind].section
+    const written = recipe[kind]
+    // Back to what the recipe has: its own rows and copy, so "dirty" clears.
+    const same = written !== null && written.id === id && copyAmount(kind, written) === amount
+    setWorking((prev) => {
+      const ingredients = same
+        ? recipe.ingredients.filter((r) => r.section === section)
+        : (choice?.rows ?? [])
+      const added = ingredients.map((ingredient, i) => ({ key: prev.nextKey + i, asWritten: ingredient, unit: ingredient.unit }))
+      const copy: Parts[PartKind] = same
+        ? written
+        : kind === 'marinade'
+          ? marinadeCopy(choice!.file as Marinade, amount)
+          : choice
+            ? sauceCopy(choice.file as Sauce, amount)
+            : noSauce(amount)
+      return {
+        ...prev,
+        rows: withPartRows(prev.rows, (r) => r.asWritten.section, kind, added),
+        nextKey: prev.nextKey + added.length,
+        parts: { ...prev.parts, [kind]: copy },
+      }
+    })
+    setChoosing(null)
+    setPreviewing(null)
+  }
+
+  /** The card a part is shown as: picture, name, "Byt" (or "Välj" when there is none). */
+  const partCard = (kind: PartKind) => {
+    const slot = working.parts[kind]
+    if (!slot) return null
+    const file = filesOf(kind).find((f) => f.id === slot.id)
+    const canChoose = partChoices[kind].length > 0
+    return (
+      <button
+        type="button"
+        onClick={() => setChoosing(kind)}
+        disabled={!canChoose}
+        title={`${PARTS[kind].pick} (sparas med Spara ändringar)`}
+        className="group/card flex w-full items-center gap-3 rounded-[14px] border border-rule p-1.5 text-left font-sans hover:border-ink-faint disabled:cursor-default disabled:hover:border-rule"
+      >
+        <Thumb
+          image={file?.image ? { src: imageSrc(file.image.file), packshot: false } : null}
+          alt={slot.name}
+          className="w-11 shrink-0"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.95rem] font-medium text-ink group-hover/card:text-accent">{slot.name}</span>
+          {file?.description && <span className="block truncate text-[0.8rem] text-ink-faint">{file.description}</span>}
+        </span>
+        {canChoose && (
+          <span className="shrink-0 pr-1.5 text-[0.85rem] text-ink-faint group-hover/card:text-accent">
+            {slot.id === null ? 'Välj' : 'Byt'}
+          </span>
+        )}
+      </button>
+    )
+  }
+
   const addRow = (pantryId: string) => {
     const entry = pantry.find((p) => p.id === pantryId)
-    if (!entry) return
-    const ingredient = rowFor(entry, entry.defaultQuantity ?? 1, entry.units[0] ?? 'g')
+    if (entry) addEntry(entry)
+  }
+
+  /**
+   * A product from a shelf, found in "Lägg till en ingrediens": saved as an ingredient first
+   * (or the entry already saved for it), then added like any saved ingredient. The new entry
+   * is passed on, not looked up: the pantry prop has not caught up yet.
+   */
+  const addProduct = (shelf: string, code: string) =>
+    run(async () => {
+      const { ingredient } = await promoteProduct({ shelf, code })
+      onIngredientSaved(ingredient)
+      addEntry(ingredient)
+    })
+
+  const addEntry = (entry: PantryIngredient) => {
+    // Its first unit at its default amount; a product counted in pieces whose pack gives
+    // no piece weight falls back to grams, which always resolve.
+    const ingredient =
+      rowFor(entry, entry.defaultQuantity ?? 1, entry.units[0] ?? 'g') ?? rowFor(entry, 100, 'g')
     if (!ingredient) return
     const unit = ingredient.unit
     // A new row belongs to the dish, not to what it is eaten with: it goes in just
     // before "Till servering", in the part before it (if any); otherwise last, in the last part.
+    // Never into a marinade or sauce, which change as a whole: before such a part instead.
     setWorking((prev) => {
       const serving = prev.rows.findIndex((r) => r.asWritten.section === SERVING_SECTION)
-      const at = serving === -1 ? prev.rows.length : serving
+      let at = serving === -1 ? prev.rows.length : serving
+      const swappable = (section: string | undefined) =>
+        KINDS.some((kind) => prev.parts[kind] !== null && section === PARTS[kind].section)
+      while (at > 0 && swappable(prev.rows[at - 1]?.asWritten.section)) at--
       const section = prev.rows[at - 1]?.asWritten.section
       const row = { key: prev.nextKey, asWritten: section ? { ...ingredient, section } : ingredient, unit }
       return { ...prev, rows: [...prev.rows.slice(0, at), row, ...prev.rows.slice(at)], nextKey: prev.nextKey + 1 }
@@ -484,8 +725,8 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   const ingredientCard = (): CardSpec => ({
     kind: 'ingredients',
     kicker: 'Ingredienser',
-    title: recipe.title,
-    subtitle: formatServings(cookFor),
+    title: shownTitle,
+    subtitle: hasMethods(recipe) ? `${formatServings(cookFor)}, ${method === 'airfryer' ? 'airfryer' : 'ugn'}` : formatServings(cookFor),
     items: displayRows.flatMap((row, i) => [
       ...(row.ingredient.section && row.ingredient.section !== displayRows[i - 1]?.ingredient.section
         ? [{ lead: '', text: row.ingredient.section, heading: true }]
@@ -500,9 +741,24 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   const stepsCard = (): CardSpec => ({
     kind: 'steps',
     kicker: 'Gör så här',
-    title: recipe.title,
+    title: shownTitle,
     subtitle: formatServings(cookFor),
-    items: recipe.steps.map((step, index) => ({ lead: String(index + 1), text: step })),
+    items: [
+      ...(working.parts.marinade
+        ? [
+            { lead: '', text: `${PARTS.marinade.steps}: ${working.parts.marinade.name}`, heading: true },
+            ...working.parts.marinade.steps.map((step) => ({ lead: '·', text: step })),
+            { lead: '', text: 'Sedan', heading: true },
+          ]
+        : []),
+      ...steps.map((step, index) => ({ lead: String(index + 1), text: step })),
+      ...(working.parts.sauce && working.parts.sauce.steps.length > 0
+        ? [
+            { lead: '', text: `${PARTS.sauce.steps}: ${working.parts.sauce.name}`, heading: true },
+            ...working.parts.sauce.steps.map((step) => ({ lead: '·', text: step })),
+          ]
+        : []),
+    ],
   })
 
   const perServing = nutrition.perServing.kcal
@@ -531,6 +787,9 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       const saved = await saveRecipe({
         ...recipe,
         ingredients: [...effective],
+        title: shownTitle,
+        marinade: working.parts.marinade,
+        sauce: working.parts.sauce,
         // New numbers invalidate the old eyeball check, and the recipe file is
         // now ahead of its draft — source says so.
         meta: { ...recipe.meta, verified: false, source: 'user-edited' },
@@ -560,7 +819,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   const breakfast = isBreakfast(recipe)
 
   return (
-    <article className="mx-auto max-w-5xl px-6 pb-24">
+    <article className="mx-auto max-w-6xl px-6 pb-24">
       <a
         href={recipe.meta.archived ? ARCHIVE_HREF : '#'}
         className="mt-10 inline-block font-sans text-[0.85rem] text-ink-soft hover:text-accent"
@@ -590,7 +849,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
             {recipe.cuisine ?? 'Recept'}
           </p>
           <h1 className="wonk mt-2 font-display text-[clamp(2.2rem,6vw,3.4rem)] leading-[1.02] font-semibold text-balance text-ink">
-            {recipe.title}
+            {shownTitle}
           </h1>
           <p className="mt-4 max-w-prose font-sans text-[1.02rem] leading-relaxed text-ink-soft">
             {recipe.description}
@@ -726,7 +985,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       {/* Veckan leaves out archived and breakfast recipes, so they get no days either. */}
       {!recipe.meta.archived && !breakfast && <PlanChips recipe={recipe} />}
 
-      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-14 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-14 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
           <IngredientTable
             rows={displayRows}
@@ -737,15 +996,76 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
             onUnit={changeUnit}
             onDelete={deleteRow}
             onAdd={addRow}
+            shelves={shelves}
+            onAddProduct={(shelf, code) => void addProduct(shelf, code)}
             onReplace={setReplacing}
             onBlend={setBlend}
+            onGrams={setWeighing}
             headerAction={
               <CopyImageButton
                 build={ingredientCard}
                 fileStem={() => `${recipe.id}-ingredienser-${cookFor}-portioner`}
               />
             }
+            sectionCard={(section) => {
+              const kind = KINDS.find((k) => PARTS[k].section === section)
+              return kind ? partCard(kind) : null
+            }}
           />
+          {/* "Ingen sås" has no rows, so no heading to hang its card under: it waits here. */}
+          {KINDS.filter((kind) => working.parts[kind]?.id === null).map((kind) => (
+            <div key={kind} className="mt-4">
+              <h3 className="mb-1.5 font-sans text-[0.8rem] font-semibold text-ochre">{PARTS[kind].section}</h3>
+              {partCard(kind)}
+            </div>
+          ))}
+          {choosing !== null && (
+            <ProductPicker
+              title={PARTS[choosing].pick}
+              tabNote={() => `Mängderna är räknade för det här receptet; ${PART_TEXT[choosing].note}.`}
+              options={partChoices[choosing].map(({ file, rows, kcal }) => ({
+                id: file.id,
+                name: file.name,
+                detail: file.description || undefined,
+                image: file.image ? { src: imageSrc(file.image.file), packshot: false } : null,
+                kcal,
+                per: 'per portion',
+                tags: [...file.tags, ...file.suits],
+                lines: rows.map(partLine),
+              }))}
+              selected={working.parts[choosing]?.id ?? null}
+              none={
+                PART_TEXT[choosing].none
+                  ? {
+                      label: PART_TEXT[choosing].none,
+                      selected: working.parts[choosing]?.id === null,
+                      onSelect: () => choosePart(choosing, null),
+                    }
+                  : undefined
+              }
+              onSelect={(id) => choosePart(choosing, id)}
+              onPreview={setPreviewing}
+              onClose={() => setChoosing(null)}
+            />
+          )}
+          {choosing !== null &&
+            previewing !== null &&
+            (() => {
+              const kind = choosing
+              const choice = partChoices[kind].find((c) => c.file.id === previewing)
+              return choice ? (
+                <PartPreview
+                  part={choice.file}
+                  inTitle={PART_TEXT[kind].inTitle}
+                  stepsTitle={PARTS[kind].steps}
+                  lines={choice.rows.map(partLine)}
+                  kcal={choice.kcal}
+                  chosen={working.parts[kind]?.id === choice.file.id}
+                  onChoose={() => choosePart(kind, choice.file.id)}
+                  onBack={() => setPreviewing(null)}
+                />
+              ) : null
+            })()}
           {toppingPicks.length > 0 && (
             <div className="mt-6">
               <h3 className="font-sans text-[0.8rem] font-semibold text-ochre">
@@ -802,6 +1122,27 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
               onClose={() => setReplacing(null)}
             />
           )}
+          {weighing !== null &&
+            (() => {
+              const row = working.rows.find((r) => r.key === weighing)
+              if (!row) return null
+              const priced = priceRow(row)
+              return (
+                <GramsDialog
+                  name={priced.name}
+                  unit={priced.unit}
+                  grams={priced.quantity > 0 ? priced.grams / priced.quantity : 0}
+                  onSave={(grams, everywhere) => {
+                    setWeighing(null)
+                    void saveGrams(weighing, grams, everywhere)
+                  }}
+                  onCancel={() => setWeighing(null)}
+                />
+              )
+            })()}
+          {weighNote && (
+            <p className="mt-4 rounded-[14px] bg-accent-soft px-3 py-2 font-sans text-[0.85rem] text-ink-soft">{weighNote}</p>
+          )}
           {dirty && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
@@ -815,7 +1156,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
               <button
                 type="button"
                 onClick={() =>
-                  setWorking({ source: recipe, rows: initialRows(recipe), nextKey: recipe.ingredients.length + 1 })
+                  setWorking(freshWorking(recipe))
                 }
                 disabled={busy}
                 className="border border-rule px-3 py-1.5 font-sans text-[0.85rem] text-ink-soft transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
@@ -837,8 +1178,10 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
               fileStem={() => `${recipe.id}-gor-sa-har-${cookFor}-portioner`}
             />
           </div>
+          {hasMethods(recipe) && <MethodTabs method={method} onChange={setMethod} />}
+          {working.parts.marinade && <PartSteps title={PARTS.marinade.steps} part={working.parts.marinade} />}
           <ol className="mt-5 space-y-5">
-            {recipe.steps.map((step, index) => (
+            {steps.map((step, index) => (
               <li key={index} className="flex gap-4">
                 <span className="numerals shrink-0 font-sans text-[0.8rem] font-semibold text-accent">
                   {String(index + 1).padStart(2, '0')}
@@ -847,6 +1190,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
               </li>
             ))}
           </ol>
+          {working.parts.sauce && <PartSteps title={PARTS.sauce.steps} part={working.parts.sauce} />}
 
           {recipe.notes && (
             <div className="mt-8 rounded-[16px] bg-ochre-soft px-4 py-3">

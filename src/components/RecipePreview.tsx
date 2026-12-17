@@ -7,6 +7,11 @@ import { roundForUnit } from '../breakfast.ts'
 import { entryFor, goesLast, lastWithinSections } from '../pickerOptions.ts'
 import { Thumb } from './ProductPicker.tsx'
 import { recipeHref } from '../routing.ts'
+import { MARINADE_SECTION, PARTS, SAUCE_SECTION } from '../parts.ts'
+import { PartSteps } from './PartSteps.tsx'
+import { MethodTabs } from './MethodTabs.tsx'
+import { hasMethods, stepsFor } from '../method.ts'
+import { useMethod } from '../useMethod.ts'
 
 type Props = {
   recipe: Recipe
@@ -29,6 +34,7 @@ const PORTIONS = 1
  * changed — that is the recipe page's job — so it is narrower than that page.
  */
 export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
+  const [method, setMethod] = useMethod()
   const backRef = useRef(onBack)
   useEffect(() => {
     backRef.current = onBack
@@ -148,7 +154,11 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
                     <li key={index}>
                       {heading && (
                         <p className="flex items-baseline justify-between gap-3 pt-4 pb-1 font-sans text-[0.8rem] font-semibold text-ochre">
-                          {heading}
+                          {heading === MARINADE_SECTION && recipe.marinade
+                            ? `${heading}: ${recipe.marinade.name}`
+                            : heading === SAUCE_SECTION && recipe.sauce
+                              ? `${heading}: ${recipe.sauce.name}`
+                              : heading}
                           <span className="numerals font-normal tracking-normal text-ink-faint normal-case">
                             {formatKcal(sectionKcal.get(heading) ?? 0)} kcal
                           </span>
@@ -172,8 +182,10 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
 
             <section>
               <h3 className="border-b border-rule pb-1.5 font-display text-lg font-semibold text-ink">Gör så här</h3>
+              {hasMethods(recipe) && <MethodTabs method={method} onChange={setMethod} />}
+              {recipe.marinade && <PartSteps title={PARTS.marinade.steps} part={recipe.marinade} />}
               <ol className="mt-3 space-y-3">
-                {recipe.steps.map((step, index) => (
+                {stepsFor(recipe, method).map((step, index) => (
                   <li key={index} className="flex gap-3">
                     <span className="numerals shrink-0 font-sans text-[0.85rem] font-semibold text-accent">
                       {String(index + 1).padStart(2, '0')}
@@ -182,6 +194,7 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
                   </li>
                 ))}
               </ol>
+              {recipe.sauce && <PartSteps title={PARTS.sauce.steps} part={recipe.sauce} />}
               {recipe.notes && (
                 <div className="mt-5 rounded-[16px] bg-ochre-soft px-3 py-2">
                   <p className="font-sans text-[0.8rem] font-semibold text-ochre">

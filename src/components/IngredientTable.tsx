@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Ingredient, PantryIngredient } from '../schema.ts'
+import type { CatalogShelf, Ingredient, PantryIngredient } from '../schema.ts'
 import { sourceUrl, sourceLabel } from '../schema.ts'
 import { formatKcal, formatAmount, formatQuantity } from '../format.ts'
 import { fold } from '../filtering.ts'
 import { Thumb } from './ProductPicker.tsx'
+import { AmountDialog } from './AmountDialog.tsx'
 import { roundForUnit } from '../breakfast.ts'
 import { blendLabel } from '../blend.ts'
+import { imageSrc } from '../api.ts'
 
 /** One row as the view works with it: the priced ingredient plus its edit state. */
 export type TableRow = {
@@ -31,6 +33,13 @@ export type TableRow = {
   imageTitle?: string
   /** Köttfärs: the share of nötfärs, shown as a slider under the name; null for every other row. */
   beefPercent: number | null
+  /**
+   * A row of the recipe's swappable marinade: its amount is shown, not typed, and it has
+   * no Byt or ×, because the marinade changes as a whole (its name and steps go with it).
+   */
+  locked: boolean
+  /** Counted in a unit that is not a weight (dl, st) and priced from a saved ingredient: its grams can be typed. */
+  weighable: boolean
 }
 
 /**
@@ -38,7 +47,7 @@ export type TableRow = {
  * A row a shelf or a side-dish choice can change is a button with "Byt"; the
  * rest are still — no hover, no pointer — so the list reads alike.
  */
-const choosable = (row: TableRow): boolean => row.replaceable || row.side
+const choosable = (row: TableRow): boolean => !row.locked && (row.replaceable || row.side)
 
 /**
  * The amount to show when cooking for another number of portions: something you
@@ -69,12 +78,22 @@ type Props = {
   onUnit: (key: number, unit: string) => void
   onDelete: (key: number) => void
   onAdd: (pantryId: string) => void
+  /**
+   * The shelves, so the add search finds products not saved yet (frysta ärter); choosing one
+   * saves it as an ingredient and adds it. The store's missing products are left out.
+   */
+  shelves?: readonly CatalogShelf[]
+  onAddProduct?: (shelf: string, code: string) => void
   /** Open the picker for a row a shelf or a side-dish choice can change. */
   onReplace: (key: number) => void
+  /** Open "Vad väger det?" for a row counted in dl, st…: the grams column is its button. */
+  onGrams?: (key: number) => void
   /** Köttfärs: a new share of nötfärs, 0–100 in tens. */
   onBlend: (key: number, beefPercent: number) => void
   /** Extra control in the header, beside Inköpslista (the phone-image button). */
   headerAction?: ReactNode
+  /** Drawn under a part's heading: the marinade's card with "Byt" under "Marinad". */
+  sectionCard?: (section: string) => ReactNode
 }
 
 /**
@@ -93,9 +112,13 @@ export function IngredientTable({
   onUnit,
   onDelete,
   onAdd,
+  shelves = [],
+  onAddProduct,
   onReplace,
   onBlend,
+  onGrams,
   headerAction,
+  sectionCard,
 }: Props) {
   const [byContribution, setByContribution] = useState(false)
   const [showWorking, setShowWorking] = useState(false)
@@ -107,6 +130,9 @@ export function IngredientTable({
 
   const [query, setQuery] = useState('')
   const [copied, setCopied] = useState(false)
+  /** The row whose amount dialog is open. */
+  const [amountKey, setAmountKey] = useState<number | null>(null)
+  const amountRow = amountKey === null ? undefined : rows.find((r) => r.key === amountKey)
   const copiedTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
@@ -140,18 +166,58 @@ export function IngredientTable({
     copiedTimer.current = window.setTimeout(() => setCopied(false), 1500)
   }
 
-  /** Pantry matches for the add-row search, by name or alias. */
+  /**
+   * Pantry matches for the add-row search: every word in the name, an alias, or the name of
+   * the shelf the product sits on — so "frysta haricots" finds Haricots Verts Frysta once it
+   * is saved, as it did on the shelf (it then leaves the shelf hits below).
+   */
+  const shelfNames = (entry: PantryIngredient): string =>
+    entry.fdcDataType === 'Willys'
+      ? shelves
+          .flatMap((s) =>
+            s.products
+              .filter((p) => Number(p.code.replace(/_[A-Z]+$/, '')) === entry.fdcId)
+              .map((p) => [s.name, ...Object.values(p.labels).filter((v) => typeof v === 'string')].join(' ')),
+          )
+          .join(' ')
+      : ''
+  const queryWords = fold(query).split(/\s+/).filter(Boolean)
   const suggestions =
-    query.trim() === ''
+    queryWords.length === 0
       ? []
       : pantry
           .filter((entry) => {
-            const q = fold(query)
-            return (
-              fold(entry.name).includes(q) || entry.aliases.some((alias) => fold(alias).includes(q))
-            )
+            const text = fold([entry.name, ...entry.aliases, shelfNames(entry)].join(' '))
+            return queryWords.every((w) => text.includes(w))
           })
           .slice(0, 8)
+
+  /**
+   * Shelf products for the same search, not saved yet: every word in the name, brand, labels
+   * or the shelf's name ("frysta" finds the whole frozen shelf). Only shelves a product can be
+   * saved from, and only what the user's store sells.
+   */
+  const productSuggestions = (() => {
+    const words = fold(query).split(/\s+/).filter(Boolean)
+    if (words.length === 0 || !onAddProduct) return []
+    const saved = new Set(pantry.filter((p) => p.fdcDataType === 'Willys').map((p) => p.fdcId))
+    const seen = new Set<string>()
+    const out: { shelf: CatalogShelf; product: CatalogShelf['products'][number] }[] = []
+    for (const shelf of shelves) {
+      if (!shelf.ingredient) continue
+      for (const product of shelf.products) {
+        const id = product.code.replace(/_[A-Z]+$/, '')
+        if (!product.name || !product.per100g || product.elsewhere || saved.has(Number(id)) || seen.has(id)) continue
+        const text = fold(
+          [product.name, product.brand ?? '', shelf.name, ...Object.values(product.labels).filter((v) => typeof v === 'string')].join(' '),
+        )
+        if (!words.every((w) => text.includes(w))) continue
+        seen.add(id)
+        out.push({ shelf, product })
+      }
+    }
+    return out.slice(0, 8)
+  })()
 
   const maxKcal = Math.max(...rows.map((row) => row.ingredient.computed.kcal), 1)
   const sorted = byContribution
@@ -218,6 +284,9 @@ export function IngredientTable({
                   </span>
                 </li>
               )}
+              {heading && sectionCard?.(heading) && (
+                <li className="border-b border-rule py-2">{sectionCard(heading)}</li>
+              )}
               <li className="group/row border-b border-rule py-1.5">
                 <div className="flex items-center gap-3">
                   <input
@@ -227,32 +296,25 @@ export function IngredientTable({
                     aria-label={`Handla ${ingredient.name}`}
                     className="shrink-0 accent-accent"
                   />
-                  <span className="numerals flex w-28 shrink-0 items-baseline gap-1 font-sans text-[0.85rem] text-ink-soft">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={row.text ?? formatQuantity(shownQuantity(row, scale))}
-                      onChange={(e) => onEdit(row.key, e.target.value)}
-                      aria-label={`Mängd ${ingredient.name}`}
-                      className="w-12 border-b border-dotted border-ink-faint bg-transparent text-right text-ink focus:border-accent focus:outline-none"
-                    />
-                    {row.units.length > 1 ? (
-                      <select
-                        value={row.unit}
-                        onChange={(e) => onUnit(row.key, e.target.value)}
-                        aria-label={`Enhet ${ingredient.name}`}
-                        className="cursor-pointer border-b border-dotted border-ink-faint bg-transparent text-ink-soft hover:text-accent focus:outline-none"
-                      >
-                        {row.units.map((unit) => (
-                          <option key={unit} value={unit}>
-                            {unit}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
+                  {row.locked ? (
+                    <span className="numerals flex w-28 shrink-0 items-baseline gap-1 font-sans text-[0.85rem] text-ink-soft">
+                      <span className="w-12 text-right text-ink">{formatQuantity(shownQuantity(row, scale))}</span>
                       <span>{row.unit}</span>
-                    )}
-                  </span>
+                    </span>
+                  ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAmountKey(row.key)}
+                    aria-label={`Mängd ${ingredient.name}: ${row.text ?? formatQuantity(shownQuantity(row, scale))} ${row.unit}. Ändra`}
+                    title="Ändra mängd eller enhet"
+                    className="numerals flex w-28 shrink-0 items-baseline gap-1 rounded-[8px] px-1 py-0.5 font-sans text-[0.85rem] text-ink-soft hover:bg-sunk hover:text-accent"
+                  >
+                    <span className="w-12 border-b border-dotted border-ink-faint text-right text-ink">
+                      {row.text ?? formatQuantity(shownQuantity(row, scale))}
+                    </span>
+                    <span>{row.unit}</span>
+                  </button>
+                  )}
 
                   <span className="min-w-0 flex-1 font-sans text-[0.95rem] text-ink">
                     {choosable(row) ? (
@@ -298,20 +360,32 @@ export function IngredientTable({
                     )}
                   </span>
 
-                  <span className="numerals hidden w-16 shrink-0 text-right font-sans text-[0.8rem] text-ink-faint sm:inline">
-                    {formatAmount(Math.round(ingredient.grams * scale * rounding(row, scale) * 10) / 10)} g
-                  </span>
+                  {row.weighable && onGrams ? (
+                    <button
+                      type="button"
+                      onClick={() => onGrams(row.key)}
+                      title={`Vad väger 1 ${row.unit}? Klicka för att ange vikten själv`}
+                      className="numerals hidden w-[4.5rem] shrink-0 rounded-[8px] border border-dotted border-ink-faint px-1 py-0.5 text-right font-sans text-[0.85rem] text-ink-soft hover:border-accent hover:text-accent sm:inline-block"
+                    >
+                      {formatAmount(Math.round(ingredient.grams * scale * rounding(row, scale) * 10) / 10)} g
+                    </button>
+                  ) : (
+                    <span className="numerals hidden w-[4.5rem] shrink-0 px-1 text-right font-sans text-[0.85rem] text-ink-faint sm:inline">
+                      {formatAmount(Math.round(ingredient.grams * scale * rounding(row, scale) * 10) / 10)} g
+                    </span>
+                  )}
 
-                  <span className="numerals w-20 shrink-0 text-right font-sans text-[0.9rem] font-semibold text-ink">
+                  <span className="numerals w-12 shrink-0 text-right font-sans text-[0.9rem] font-semibold text-ink">
                     {formatKcal(kcal)}
                   </span>
 
                   <button
                     type="button"
+                    disabled={row.locked}
                     onClick={() => onDelete(row.key)}
                     aria-label={`Ta bort ${ingredient.name}`}
                     title="Ta bort raden (sparas med Spara ändringar)"
-                    className="shrink-0 rounded px-1.5 font-sans text-[1rem] leading-none text-ink-faint transition-colors hover:bg-accent/10 hover:text-accent"
+                    className="shrink-0 rounded px-1.5 font-sans text-[1rem] leading-none text-ink-faint transition-colors hover:bg-accent/10 hover:text-accent disabled:invisible"
                   >
                     ×
                   </button>
@@ -371,8 +445,8 @@ export function IngredientTable({
           aria-label="Lägg till en sparad ingrediens"
           className="w-full border border-rule bg-transparent px-3 py-2 font-sans text-[0.85rem] text-ink placeholder:text-ink-faint focus:border-ink focus:outline-none"
         />
-        {suggestions.length > 0 && (
-          <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-[14px] border border-rule bg-raised shadow-lg">
+        {suggestions.length + productSuggestions.length > 0 && (
+          <ul className="absolute z-10 mt-1 max-h-[22rem] w-full overflow-y-auto rounded-[14px] border border-rule bg-raised shadow-lg">
             {suggestions.map((entry) => (
               <li key={entry.id}>
                 <button
@@ -390,9 +464,55 @@ export function IngredientTable({
                 </button>
               </li>
             ))}
+            {productSuggestions.length > 0 && (
+              <li className="border-t border-rule px-3 pt-2 pb-1 font-sans text-[0.8rem] text-ink-faint">
+                Från hyllorna — sparas när du väljer
+              </li>
+            )}
+            {productSuggestions.map(({ shelf, product }) => (
+              <li key={product.code}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddProduct?.(shelf.id, product.code)
+                    setQuery('')
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-sans text-[0.85rem] text-ink hover:bg-accent-soft"
+                >
+                  <Thumb
+                    image={product.image ? { src: imageSrc(product.image), packshot: true } : null}
+                    alt={product.name ?? ''}
+                    className="w-7 shrink-0"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{product.name}</span>
+                    <span className="block truncate text-[0.8rem] text-ink-faint">
+                      {[product.brand, product.size, shelf.name].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className="numerals shrink-0 text-[0.85rem] text-ink-faint">
+                    {formatAmount(product.per100g!.kcal)} kcal/100 g
+                  </span>
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </div>
+      {amountRow && (
+        <AmountDialog
+          name={amountRow.ingredient.name}
+          quantity={amountRow.text !== undefined ? Number(amountRow.text.replace(',', '.')) || 0 : shownQuantity(amountRow, scale)}
+          unit={amountRow.unit}
+          units={amountRow.units.length > 0 ? amountRow.units : [amountRow.unit]}
+          onSave={(quantity, unit) => {
+            if (unit !== amountRow.unit) onUnit(amountRow.key, unit)
+            onEdit(amountRow.key, String(quantity).replace('.', ','))
+            setAmountKey(null)
+          }}
+          onCancel={() => setAmountKey(null)}
+        />
+      )}
     </section>
   )
 }

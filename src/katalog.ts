@@ -98,6 +98,13 @@ export function shelfIngredient(
     u === 'st' ? pieceGrams !== null : ['dl', 'msk', 'tsk', 'krm', 'ml', 'cl', 'l'].includes(u) ? density !== null : true,
   )
 
+  // Meat on the bone: counted by the weight as bought, so the label (per 100 g eaten) is scaled by the eaten share.
+  const share = product.edibleShare
+  const per100g = share ? scaleToGrams(product.per100g, share * 100) : product.per100g
+  const shareNote = share
+    ? ` Räknas på vikten med ben: etiketten ${formatKcal(product.per100g.kcal)} kcal/100 g ätbart × ${Math.round(share * 100)} % ätbart = ${formatKcal(per100g.kcal)} kcal/100 g (${product.edibleShareNote ?? 'hyllans ätbara andel'}).`
+    : ''
+
   return {
     schemaVersion: SCHEMA_VERSION,
     id: 'ny-produkt',
@@ -107,7 +114,7 @@ export function shelfIngredient(
     fdcId: numeric(product.code),
     fdcDataType: 'Willys',
     fdcDescription: description,
-    per100g: product.per100g,
+    per100g,
     portions: [],
     units: resolvable.length ? resolvable : ['g'],
     defaultQuantity: spec.defaultQuantity,
@@ -116,7 +123,9 @@ export function shelfIngredient(
     density,
     densityNote,
     image: null,
-    notes: `Sparad från hyllan "${shelf.name}" ${today}.`,
+    notes: `Sparad från hyllan "${shelf.name}" ${today}.${shareNote}`,
+    ...(share ? { edibleShare: share } : {}),
+    ...(product.titleName ? { titleName: product.titleName } : {}),
     resolvedAt: product.fetchedAt ?? today,
   }
 }
@@ -125,13 +134,16 @@ export function shelfIngredient(
  * A recipe row with its product replaced from another tab of a shelf group
  * (kycklingfilé for klubbor): the same grams of meat, counted in the new
  * product's first unit — whole or half pieces when it is counted in pieces.
+ * Meat on the bone is weighed with the bone, so the meat is the row's grams times
+ * its eaten share (`fromShare`), and the new weight that meat over the new share.
  */
-export function withProductSameGrams(row: Ingredient, entry: PantryIngredient): Ingredient | null {
+export function withProductSameGrams(row: Ingredient, entry: PantryIngredient, fromShare = 1): Ingredient | null {
   const overrides = overridesFor(entry)
+  const target = (row.grams * fromShare) / (entry.edibleShare ?? 1)
   for (const unit of entry.units) {
     try {
       const perUnit = resolveGrams(1, unit, entry.name, entry.portions, overrides).grams
-      const exact = row.grams / perUnit
+      const exact = target / perUnit
       const quantity = unit === 'st' ? Math.max(0.5, Math.round(exact * 2) / 2) : Math.round(exact * 10) / 10
       const changed = withProduct({ ...row, quantity, unit }, entry)
       if (changed) return changed

@@ -11,6 +11,7 @@
     "validate": "tsx scripts/validate.ts",
     "mobile:web": "vite build --config vite.mobile.config.ts && cap sync android",
     "mobile:apk": "tsx scripts/mobile-apk.ts",
+    "dela": "tsx scripts/dela.ts",
     "demo:build": "vite build --config vite.demo.config.ts",
     "demo:data": "tsx scripts/demo-data.ts"
   },
@@ -20,6 +21,7 @@
     "@capacitor/core": "^8.6.0",
     "@capacitor/file-transfer": "^2.0.6",
     "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/local-notifications": "^8.3.1",
     "@fontsource-variable/familjen-grotesk": "^5.3.0",
     "@fontsource-variable/fraunces": "^5.3.0",
     "react": "^19.1.0",

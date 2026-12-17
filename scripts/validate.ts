@@ -11,7 +11,7 @@
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, basename } from 'node:path'
-import { RECIPES_DIR, IMAGES_DIR, FRUKOST_PATH, KATALOG_DIR, AISLES_PATH, GOODS_PATH, STORE_PATH } from './lib/paths.ts'
+import { RECIPES_DIR, IMAGES_DIR, FRUKOST_PATH, KATALOG_DIR, AISLES_PATH, CITYGROSS_AISLES_PATH, GOODS_PATH, STORE_PATH } from './lib/paths.ts'
 import { PANTRY_DIR } from './lib/pantry.ts'
 import { JARS, allFrukostLinks, allFrukostLists } from './lib/katalog.ts'
 import {
@@ -22,10 +22,14 @@ import {
   AislesSchema,
   GoodsSchema,
   StoreAssortmentSchema,
+  MarinadeSchema,
+  SauceSchema,
   INGREDIENT_CATEGORIES,
   findNutritionDrift,
 } from '../src/schema.ts'
 import { resolveGrams, overridesFor } from '../src/units.ts'
+import { PARTS, type PartKind } from '../src/parts.ts'
+import { partDir, partPath } from './lib/parts.ts'
 
 type Problem = { file: string; message: string }
 
@@ -92,6 +96,19 @@ for (const file of files) {
     } catch (error) {
       problems.push({ file, message: `toppings: ${pick.pantryId}: ${(error as Error).message.slice(0, 110)}` })
     }
+  }
+
+  // A swappable marinade or sauce: its file exists and its rows are under its part — none for "Ingen sås".
+  for (const kind of ['marinade', 'sauce'] as const satisfies readonly PartKind[]) {
+    const copy = recipe[kind]
+    if (!copy) continue
+    const { section, dir } = PARTS[kind]
+    const rows = recipe.ingredients.some((i) => i.section === section)
+    if (copy.id !== null && !existsSync(partPath(kind, copy.id))) {
+      problems.push({ file, message: `${kind}: "${copy.id}" finns inte i data/${dir}/` })
+    }
+    if (copy.id !== null && !rows) problems.push({ file, message: `${kind} är satt men inga rader står under "${section}"` })
+    if (copy.id === null && rows) problems.push({ file, message: `${copy.name}, men det står rader under "${section}"` })
   }
 
   // Not failures — just things worth knowing about the state of the bank.
@@ -328,6 +345,74 @@ if (existsSync(AISLES_PATH)) {
       }
     }
   }
+}
+
+// Citygross' walking order (data/gangar-citygross.json, 2026-11-28): the same checks, no varor
+// (they take the category's aisle there).
+if (existsSync(CITYGROSS_AISLES_PATH)) {
+  const file = 'gangar-citygross.json'
+  const parsed = AislesSchema.safeParse(JSON.parse(readFileSync(CITYGROSS_AISLES_PATH, 'utf8')))
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      problems.push({ file, message: `${issue.path.join('.') || '(root)'}: ${issue.message}` })
+    }
+  } else {
+    const aisles = new Set(parsed.data.aisles.map((a) => a.id))
+    const check = (where: string, aisle: string) => {
+      if (!aisles.has(aisle)) problems.push({ file, message: `${where}: gången "${aisle}" finns inte` })
+    }
+    for (const [category, aisle] of Object.entries(parsed.data.byCategory)) check(category, aisle)
+    for (const [id, aisle] of Object.entries(parsed.data.byIngredient)) {
+      check(id, aisle)
+      if (!existsSync(join(PANTRY_DIR, `${id}.json`))) problems.push({ file, message: `"${id}" finns inte i data/ingredients/` })
+    }
+    for (const [shelf, aisle] of Object.entries(parsed.data.byShelf)) {
+      check(shelf, aisle)
+      if (!existsSync(join(KATALOG_DIR, `${shelf}.json`))) problems.push({ file, message: `hyllan "${shelf}" finns inte i data/katalog/` })
+    }
+    for (const category of INGREDIENT_CATEGORIES) {
+      if (!(category in parsed.data.byCategory)) warnings.push({ file, message: `kategorin "${category}" har ingen gång (hamnar sist)` })
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Marinader och såser — every row names a saved ingredient in a unit it resolves in
+// ---------------------------------------------------------------------------
+
+for (const [kind, schema] of [['marinade', MarinadeSchema], ['sauce', SauceSchema]] as const) {
+const dir = partDir(kind)
+const partFiles = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : []
+for (const name of partFiles) {
+  const file = `${PARTS[kind].dir}/${name}`
+  const parsed = schema.safeParse(JSON.parse(readFileSync(join(dir, name), 'utf8')))
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      problems.push({ file, message: `${issue.path.join('.') || '(root)'}: ${issue.message}` })
+    }
+    continue
+  }
+  const marinade = parsed.data
+  if (marinade.id !== basename(name, '.json')) {
+    problems.push({ file, message: `id "${marinade.id}" stämmer inte med filnamnet` })
+  }
+  if (marinade.image && !existsSync(join(IMAGES_DIR, marinade.image.file))) {
+    warnings.push({ file, message: `bilden "${marinade.image.file}" saknas i data/images/` })
+  }
+  for (const row of marinade.ingredients) {
+    const entryPath = join(PANTRY_DIR, `${row.pantryId}.json`)
+    if (!existsSync(entryPath)) {
+      problems.push({ file, message: `"${row.pantryId}" finns inte i data/ingredients/` })
+      continue
+    }
+    const entry = PantryIngredientSchema.parse(JSON.parse(readFileSync(entryPath, 'utf8')))
+    try {
+      resolveGrams(row.quantity, row.unit, entry.name, entry.portions, overridesFor(entry))
+    } catch (error) {
+      problems.push({ file, message: `${row.pantryId}: ${(error as Error).message.slice(0, 110)}` })
+    }
+  }
+}
 }
 
 // What the user's Willys does not sell (scripts/butik.ts).

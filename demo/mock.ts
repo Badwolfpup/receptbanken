@@ -1,5 +1,8 @@
 import fixtures from './fixtures.json'
 import {
+  comparePlanEntries,
+  entryKey,
+  planKey,
   BreakfastConfigSchema,
   CatalogShelfSchema,
   PantryIngredientSchema,
@@ -154,11 +157,12 @@ async function handle(method: string, url: URL, init: RequestInit | undefined): 
   if (path === '/api/plan' && method === 'GET') return json(200, { plan })
   if (path === '/api/plan' && method === 'PUT') {
     const entry = await bodyOf<PlanEntry>(init)
-    plan.entries = [...plan.entries.filter((e) => e.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date))
+    plan.entries = [...plan.entries.filter((e) => entryKey(e) !== entryKey(entry)), entry].sort(comparePlanEntries)
     return json(200, { plan })
   }
-  if ((m = at(/^\/api\/plan\/(\d{4}-\d{2}-\d{2})$/)) && method === 'DELETE') {
-    plan.entries = plan.entries.filter((e) => e.date !== m![1])
+  if ((m = at(/^\/api\/plan\/(\d{4}-\d{2}-\d{2})(\/lunch)?$/)) && method === 'DELETE') {
+    const key = planKey(m[1]!, m[2] ? 'lunch' : 'middag')
+    plan.entries = plan.entries.filter((e) => entryKey(e) !== key)
     return json(200, { plan })
   }
 
