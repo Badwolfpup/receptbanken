@@ -1,6 +1,8 @@
+import { amountText, unitWord } from '../amounts.ts'
 import { useEffect, useRef, useState } from 'react'
 import { lockScroll } from '../scrollLock.ts'
 import { formatAmount } from '../format.ts'
+import { parseNumber, say } from '../language.ts'
 
 type Props = {
   name: string
@@ -37,7 +39,7 @@ export function GramsDialog({ name, unit, grams, onSave, onCancel }: Props) {
     }
   }, [])
 
-  const value = Number(text.trim().replace(',', '.'))
+  const value = parseNumber(text)
   const valid = Number.isFinite(value) && value > 0 && value <= 5000
 
   return (
@@ -50,34 +52,34 @@ export function GramsDialog({ name, unit, grams, onSave, onCancel }: Props) {
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={`Vikt för ${name}`}
+        aria-label={say('Vikt för {0}', name)}
         onSubmit={(e) => {
           e.preventDefault()
           if (valid) onSave(Math.round(value * 100) / 100, everywhere)
         }}
         className="w-full max-w-md rounded-t-[28px] bg-paper px-6 pt-6 pb-5 shadow-2xl sm:rounded-[28px]"
       >
-        <h2 className="wonk font-display text-[1.5rem] leading-tight font-semibold text-ink">Vad väger det?</h2>
+        <h2 className="wonk font-display text-[1.5rem] leading-tight font-semibold text-ink">{say('Vad väger det?')}</h2>
         <label className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2 font-sans text-[1.25rem] text-ink">
           <span>
-            1 {unit} {name}
+            {amountText(1, unit)} {name}
           </span>
           <span className="flex items-baseline gap-2">
-            väger
+            {say('väger')}
             <input
               ref={inputRef}
               type="text"
               inputMode="decimal"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              aria-label={`Gram per ${unit}`}
+              aria-label={say('Gram per {0}', unitWord(unit, 1))}
               className="numerals w-24 rounded-[12px] bg-raised px-3 py-1.5 text-right text-[1.35rem] font-semibold text-ink shadow-[0_0_0_1px_var(--rule)] focus:shadow-[0_0_0_2px_var(--accent)] focus:outline-none"
             />
             g
           </span>
         </label>
         <p className="mt-3 font-sans text-[0.9rem] leading-relaxed text-ink-soft">
-          Sparas på ingrediensen, så nya rader får den här vikten. Raden här ändras när du trycker Spara ändringar.
+          {say('Sparas på ingrediensen, så nya rader får den här vikten. Raden här ändras när du trycker Spara ändringar.')}
         </p>
         <label className="mt-4 flex cursor-pointer items-start gap-3 font-sans text-[0.95rem] text-ink">
           <input
@@ -86,7 +88,7 @@ export function GramsDialog({ name, unit, grams, onSave, onCancel }: Props) {
             onChange={(e) => setEverywhere(e.target.checked)}
             className="mt-1 size-4 shrink-0 accent-accent"
           />
-          <span>Ändra också i alla andra recept som har {name} i {unit} — deras kalorier räknas om direkt.</span>
+          <span>{say('Ändra också i alla andra recept som har {0} i {1} — deras kalorier räknas om direkt.', name, unitWord(unit))}</span>
         </label>
         <div className="mt-6 flex justify-end gap-3">
           <button
@@ -94,14 +96,14 @@ export function GramsDialog({ name, unit, grams, onSave, onCancel }: Props) {
             onClick={onCancel}
             className="rounded-full px-4 py-2 font-sans text-[1rem] text-ink-soft hover:bg-sunk hover:text-ink"
           >
-            Avbryt
+            {say('Avbryt')}
           </button>
           <button
             type="submit"
             disabled={!valid}
             className="rounded-full bg-accent px-5 py-2 font-sans text-[1rem] font-semibold text-paper hover:opacity-90 disabled:opacity-40"
           >
-            OK
+            {say('OK')}
           </button>
         </div>
       </form>

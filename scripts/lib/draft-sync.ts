@@ -76,7 +76,7 @@ function toDraftItem(ingredient: Ingredient, pantryIds: Map<string, string>): Dr
  * this sync, the next add-recipe.ts run would quietly roll the user's saved
  * edits back to whatever the draft last said. Only the fields the UI can
  * change are rewritten (ingredients, and steps/servings passed through from
- * the recipe); everything else in the draft — photoQuery, notes and any
+ * the recipe); everything else in the draft — photoQuery and any
  * hand-written fields — is left untouched.
  *
  * Returns true if the draft file was changed.
@@ -93,9 +93,23 @@ export function syncDraftFromRecipe(recipe: Recipe): boolean {
     // The title follows a swapped ingredient (src/title.ts), so it is the app's to change too.
     title: recipe.title,
     servings: recipe.servings,
+    // Mat or Bakning och dessert is chosen on the recipe page, and the tags follow. "Ändra receptet" can change all of these.
+    ...(recipe.makes || 'makes' in draft ? { makes: recipe.makes } : {}),
+    tags: recipe.tags,
+    description: recipe.description,
+    prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes,
+    ...(recipe.batch || 'batch' in draft ? { batch: recipe.batch } : {}),
+    ...(recipe.choices || 'choices' in draft ? { choices: recipe.choices } : {}),
+    // It says what was swapped, when that has been chosen.
+    notes: recipe.notes,
     ingredients: recipe.ingredients.map((ingredient) => toDraftItem(ingredient, pantryIds)),
     steps: recipe.steps,
     ...(recipe.airfryerSteps || 'airfryerSteps' in draft ? { airfryerSteps: recipe.airfryerSteps } : {}),
+    ...(recipe.moments || 'moments' in draft ? { moments: recipe.moments } : {}),
+    ...(recipe.serve || 'serve' in draft ? { serve: recipe.serve } : {}),
+    ...(recipe.swapMeat || 'swapMeat' in draft ? { swapMeat: recipe.swapMeat } : {}),
+    ...(recipe.follows || 'follows' in draft ? { follows: recipe.follows } : {}),
     // "Tillbehör att välja": add-recipe takes them from the draft, so they must follow edits too.
     ...(recipe.toppings.length > 0 || 'toppings' in draft ? { toppings: recipe.toppings } : {}),
     // The marinade chosen with Byt: the rows above are already its rows, this names it.

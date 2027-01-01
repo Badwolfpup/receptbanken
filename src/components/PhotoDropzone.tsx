@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { uploadImage } from '../api.ts'
 import type { Recipe } from '../schema.ts'
+import { say } from '../language.ts'
+import { Working } from './Working.tsx'
 
 type Props = {
   recipe: Recipe
@@ -23,7 +25,7 @@ export function PhotoDropzone({ recipe, onUpdated }: Props) {
 
   async function send(file: File): Promise<void> {
     if (!ACCEPTED.includes(file.type)) {
-      setError(`${file.type || 'Okänt format'} går inte att använda. Välj JPEG, PNG, WebP eller AVIF.`)
+      setError(say('{0} går inte att använda. Välj JPEG, PNG, WebP eller AVIF.', file.type || say('Okänt format')))
       return
     }
     setError(null)
@@ -56,7 +58,7 @@ export function PhotoDropzone({ recipe, onUpdated }: Props) {
         }`}
       >
         <p className="font-sans text-[0.82rem] text-ink-soft">
-          {busy ? 'Laddar upp…' : 'Släpp en egen bild här'}
+          {busy ? <Working>{say('Laddar upp…')}</Working> : say('Släpp en egen bild här')}
         </p>
         <button
           type="button"
@@ -64,7 +66,7 @@ export function PhotoDropzone({ recipe, onUpdated }: Props) {
           onClick={() => inputRef.current?.click()}
           className="mt-2 font-sans text-[0.85rem] text-accent underline decoration-from-font underline-offset-4 hover:no-underline disabled:opacity-50"
         >
-          eller välj en fil
+          {say('eller välj en fil')}
         </button>
         <input
           ref={inputRef}

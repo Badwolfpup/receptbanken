@@ -5,6 +5,8 @@
 @import "@fontsource-variable/fraunces/full.css";
 @import "@fontsource-variable/familjen-grotesk/index.css";
 @import "../src/index.css";
+/* Tailwind looks in this folder by itself; the program's pages are shown here too. */
+@source "../src";
 
 @theme inline {
   --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
@@ -54,6 +56,24 @@
   }
 }
 
+:root[data-theme="dark"] {
+  --paper: #15130f;
+  --paper-raised: #1e1a15;
+  --paper-sunk: #100e0b;
+  --ink: #ede7db;
+  --ink-soft: #9d9486;
+  --ink-faint: #6f6759;
+  --rule: #332e25;
+  --accent: #e86640;
+  --accent-soft: #2b1a13;
+  --teal: #7bbab0;
+  --salvia: #7bbab0;
+  --over: #e86640;
+  --over-soft: #2b1a13;
+  --ochre: #d9a949;
+  --ochre-soft: #2e2617;
+}
+
 /* Paper grain, as the web app had it. */
 body::after {
   content: "";
@@ -90,6 +110,29 @@ body {
   padding-bottom: max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
 }
 
+/*
+ * The boxes over a page stand on the phone's own buttons, never under them (2026-12-29, the user): the
+ * program's sheets, which come up from the bottom edge, and the phone's, which stand in the middle.
+ */
+:root {
+  --phone-under: max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
+  --phone-over: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+}
+.fixed.inset-0:is(.items-end, .items-center) {
+  padding-top: calc(var(--phone-over) + 0.5rem);
+  padding-bottom: var(--phone-under);
+}
+.fixed.inset-0:is(.items-end, .items-center) > * {
+  max-height: 100%;
+}
+.fixed.inset-0.items-end::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--phone-under);
+  background: var(--paper);
+}
+
 /* Chips scroll sideways without a bar. */
 .no-scrollbar {
   scrollbar-width: none;
@@ -101,4 +144,21 @@ body {
 /* The web app rounds every button and field by default; the phone keeps them as they were. */
 :where(button, select, textarea, input:not([type="range"], [type="checkbox"], [type="radio"])) {
   border-radius: 0;
+}
+
+/*
+ * The program's own pages on the phone (src/App.tsx, View): its narrow layout, square as the rest of the phone,
+ * closer to the edges, and without what the phone has in its own menu.
+ */
+.program :is(button, a, input, select, textarea, [class*="rounded-["]):not(.rounded-full, [type="radio"], [type="checkbox"], [type="range"]) {
+  border-radius: 0;
+}
+.program .px-6 {
+  padding-inline: 1rem;
+}
+.program .-mx-6 {
+  margin-inline: -1rem;
+}
+.program footer:not([role="dialog"] footer) {
+  display: none;
 }

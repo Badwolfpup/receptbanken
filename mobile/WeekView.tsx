@@ -1,6 +1,8 @@
 import { MEALS, type Meal, type PlanEntry, type Recipe } from '../src/schema.ts'
+import { formatMakes } from '../src/baking.ts'
+import { usualPortions } from '../src/settings.ts'
 import type { Choice } from './plan.ts'
-import type { Extra } from './extras.ts'
+import { say } from '../src/language.ts'
 
 export type WeekDay = { date: string; label: string; sub: string }
 
@@ -11,7 +13,6 @@ type Props = {
   days: readonly WeekDay[]
   entries: ReadonlyMap<string, PlanEntry>
   someday: readonly Choice[]
-  extras: readonly Extra[]
   byId: ReadonlyMap<string, Recipe>
   image: (file: string) => string
   /** "med ris" under a dish whose base was swapped. */
@@ -24,22 +25,19 @@ type Props = {
   onPickDay: (date: string) => void
   onOpenSomeday: (recipeId: string) => void
   onAdd: () => void
-  onAddItem: () => void
-  onEditItem: (id: string) => void
-  onRemoveItem: (id: string) => void
 }
 
-const portionsLabel = (n: number) => (n === 1 ? '1 portion' : `${n} portioner`)
+const portionsLabel = (n: number, recipe?: Recipe) => formatMakes(n, recipe?.makes ?? 'portioner')
 
 /**
  * Veckan, the phone's start page: the first day large (tonight's or today's
  * dinner), the rest of the week, then the dishes for "Någon dag". Each dish has a
  * Handla tick for the shopping list. A switch at the top shows the lunches instead
- * (2026-12-05, the user: lunch now and then, otherwise the same); "Någon dag" and the
- * extra varor are the same under both.
+ * (2026-12-05, the user: lunch now and then, otherwise the same); "Någon dag"
+ * is the same under both. The extra varor are under Handla (2026-12-29).
  */
 export function WeekView(props: Props) {
-  const { days, entries, someday, extras, byId, image, sideNote, sideTitle, shopping, onToggleShop } = props
+  const { days, entries, someday, byId, image, sideNote, sideTitle, shopping, onToggleShop } = props
   /** The side as a note only when the title does not already say it. */
   const noteFor = (recipe: Recipe | undefined, side: string | undefined) =>
     recipe && sideTitle(recipe, side) !== recipe.title ? null : sideNote(side)
@@ -60,7 +58,7 @@ export function WeekView(props: Props) {
         >
           ✓
         </span>
-        Handla
+        {say('Handla')}
       </button>
     )
   }
@@ -82,7 +80,7 @@ export function WeekView(props: Props) {
             large ? 'wonk font-display text-[1.45rem] font-semibold' : 'font-sans text-[0.95rem]'
           }`}
         >
-          {recipe ? title : `${title} (borttaget)`}
+          {recipe ? title : say('{0} (borttaget)', title)}
         </span>
         <span className="block font-sans text-[0.75rem] text-ink-faint">{meta}</span>
       </span>
@@ -91,7 +89,7 @@ export function WeekView(props: Props) {
 
   return (
     <>
-      <div className="mb-2 grid grid-cols-2 border border-ink" role="radiogroup" aria-label="Måltid">
+      <div className="mb-2 grid grid-cols-2 border border-ink" role="radiogroup" aria-label={say('Måltid')}>
         {MEALS.map((m) => (
           <button
             key={m}
@@ -101,17 +99,18 @@ export function WeekView(props: Props) {
             onClick={() => props.onMeal(m)}
             className={`py-2.5 font-sans text-[0.9rem] ${props.meal === m ? 'bg-ink text-paper' : 'text-ink'} [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ink`}
           >
-            {m === 'lunch' ? 'Lunch' : 'Middag'}
+            {m === 'lunch' ? say('Lunch') : say('Middag')}
           </button>
         ))}
       </div>
+      {byId.size === 0 && <p className="mt-3 mb-1 font-sans text-[1rem] leading-relaxed text-ink">{props.meal === 'lunch' ? say('Inga luncher valda än.') : say('Inga middagar valda än.')} {say('Du väljer bland dina recept, så lägg till ett först.')}</p>}
       <ol>
         {days.map((day, index) => {
           const entry = entries.get(day.date)
           const recipe = entry ? byId.get(entry.recipeId) : undefined
           const large = index === 0 && entry !== undefined
           const meta = entry
-            ? [portionsLabel(entry.portions ?? 1), noteFor(recipe, entry.side)].filter(Boolean).join(' · ')
+            ? [portionsLabel(entry.portions ?? usualPortions(), recipe), noteFor(recipe, entry.side)].filter(Boolean).join(' · ')
             : ''
           return (
             <li key={day.date} className={`border-b border-rule py-3 ${large ? 'pt-1' : ''}`}>
@@ -136,7 +135,7 @@ export function WeekView(props: Props) {
                     onClick={() => props.onPickDay(day.date)}
                     className="flex h-14 min-w-0 flex-1 items-center border border-dashed border-ink-faint/60 px-3 font-sans text-[0.9rem] text-ink-faint"
                   >
-                    Välj rätt…
+                    {say('Välj rätt…')}
                   </button>
                 )}
               </div>
@@ -145,14 +144,14 @@ export function WeekView(props: Props) {
         })}
       </ol>
 
-      <h2 className="mt-8 border-b border-ink pb-1.5 font-display text-lg font-medium text-ink">Någon dag</h2>
+      <h2 className="mt-8 border-b border-ink pb-1.5 font-display text-lg font-medium text-ink">{say('Någon dag')}</h2>
       {someday.length === 0 && (
-        <p className="mt-2 font-sans text-[0.8rem] text-ink-faint">Rätter du vill laga men inte har gett en dag än.</p>
+        <p className="mt-2 font-sans text-[0.8rem] text-ink-faint">{say('Rätter du vill laga men inte har gett en dag än.')}</p>
       )}
       <ul>
         {someday.map((choice) => {
           const recipe = byId.get(choice.recipeId)
-          const meta = [portionsLabel(choice.portions), noteFor(recipe, choice.side)].filter(Boolean).join(' · ')
+          const meta = [portionsLabel(choice.portions, recipe), noteFor(recipe, choice.side)].filter(Boolean).join(' · ')
           return (
             <li key={choice.recipeId} className="flex items-center gap-3 border-b border-rule py-3">
               {dish(recipe, recipe ? sideTitle(recipe, choice.side) : choice.recipeId, meta, () => props.onOpenSomeday(choice.recipeId), false)}
@@ -166,43 +165,9 @@ export function WeekView(props: Props) {
         onClick={props.onAdd}
         className="mt-4 w-full border border-ink py-3 font-sans text-[0.9rem] text-ink"
       >
-        + Lägg till recept
+        {say('+ Lägg till recept')}
       </button>
 
-      <h2 className="mt-10 border-b border-ink pb-1.5 font-display text-lg font-medium text-ink">Extra varor</h2>
-      {extras.length === 0 && (
-        <p className="mt-2 font-sans text-[0.8rem] text-ink-faint">Sådant du ska köpa som inget recept behöver.</p>
-      )}
-      <ul>
-        {extras.map((extra) => (
-          <li key={extra.id} className="flex items-center gap-3 border-b border-rule">
-            <button
-              type="button"
-              onClick={() => props.onEditItem(extra.id)}
-              aria-label={`Ändra ${[extra.amount, extra.name].filter(Boolean).join(' ')}`}
-              className="min-w-0 flex-1 py-3 text-left font-sans text-[0.95rem] text-ink"
-            >
-              {extra.amount && <span className="numerals font-semibold">{extra.amount} </span>}
-              {extra.name}
-            </button>
-            <button
-              type="button"
-              onClick={() => props.onRemoveItem(extra.id)}
-              aria-label={`Ta bort ${extra.name}`}
-              className="shrink-0 px-3 py-2 font-sans text-[1.2rem] text-ink-faint"
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        onClick={props.onAddItem}
-        className="mt-4 w-full border border-ink py-3 font-sans text-[0.9rem] text-ink"
-      >
-        + Lägg till vara
-      </button>
     </>
   )
 }

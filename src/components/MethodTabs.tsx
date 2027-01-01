@@ -1,9 +1,10 @@
 import { METHODS, type Method } from '../method.ts'
+import { say } from '../language.ts'
 
 /** Ugn | Airfryer over a recipe's steps (only for a recipe that has both). */
 export function MethodTabs({ method, onChange }: { method: Method; onChange: (method: Method) => void }) {
   return (
-    <div className="mt-4 flex gap-1" role="tablist" aria-label="Tillagning">
+    <div className="mt-4 flex gap-1" role="tablist" aria-label={say('Tillagning')}>
       {METHODS.map((m) => (
         <button
           key={m.id}

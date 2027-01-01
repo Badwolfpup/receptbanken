@@ -1,0 +1,129 @@
+{
+ "kottfarssas": {
+  "text": "Spaghetti al ragù veloce\n4 porzioni. Tempo: 45 minuti\nIngredienti:\n- 500 g di macinato misto\n- 1 cipolla\n- 2 spicchi d’aglio\n- 1 carota\n- 2 cucchiai di concentrato di pomodoro\n- 400 g di polpa di pomodoro\n- 1 dado di carne\n- 200 ml di acqua\n- 1 cucchiaio di olio extravergine di oliva\n- 1 cucchiaino di origano secco\n- sale e pepe nero\n- 320 g di spaghetti\n- 50 g di Parmigiano Reggiano grattugiato per servire\nPreparazione:\n1. Tritate finemente la cipolla e l’aglio e grattugiate la carota. Soffriggete nell’olio finché la cipolla è morbida.\n2. Unite la carne e rosolatela. Aggiungete il concentrato di pomodoro e fate insaporire un minuto.\n3. Versate la polpa di pomodoro e l’acqua, sbriciolate il dado e unite l’origano. Cuocete a fuoco basso per almeno 25 minuti. Regolate di sale.\n4. Cuocete gli spaghetti secondo la confezione. Servite con il Parmigiano.",
+  "rows": [
+   [
+    "Macinato misto"
+   ],
+   [
+    "Polpa di pomodoro"
+   ],
+   [
+    "Spaghetti"
+   ],
+   [
+    "Cipolla"
+   ],
+   [
+    "Parmigiano Reggiano"
+   ]
+  ],
+  "last": [
+   "Spaghetti"
+  ]
+ },
+ "kyckling-i-ugn": {
+  "text": "Pollo al limone con ortaggi al forno\n4 porzioni. Tempo: 1 ora\nIngredienti:\n- 700 g di sovracosce di pollo disossate\n- 700 g di patate\n- 3 carote\n- 2 pastinache\n- 1 cipolla\n- 1 limone\n- 3 spicchi d’aglio\n- 4 cucchiai di olio extravergine di oliva\n- 1 cucchiaio di miele\n- 2 cucchiaini di timo secco\n- 1 1/2 cucchiaini di sale\n- pepe nero\nPreparazione:\n1. Scaldate il forno a 220 °C. Tagliate gli ortaggi a pezzi e metteteli su una teglia con metà dell’olio e del sale.\n2. Mescolate il resto dell’olio con il succo di limone, il miele, l’aglio schiacciato, il timo, il sale e il pepe. Passateci il pollo.\n3. Arrostite gli ortaggi per 20 minuti. Adagiate sopra il pollo e cuocete altri 20 minuti, finché è ben cotto.",
+  "rows": [
+   [
+    "Sovracosce di pollo disossate",
+    "Petto di pollo"
+   ],
+   [
+    "Patate"
+   ],
+   [
+    "Carote"
+   ],
+   [
+    "Pastinaca"
+   ],
+   [
+    "Olio extravergine di oliva"
+   ],
+   [
+    "Limoni"
+   ]
+  ]
+ },
+ "flaskfilegryta": {
+  "text": "Filetto di maiale alla panna e funghi\n4 porzioni. Tempo: 40 minuti\nIngredienti:\n- 600 g di filetto di maiale\n- 250 g di funghi champignon\n- 1 cipolla\n- 75 g di burro\n- 500 ml di panna fresca\n- 1 cucchiaio di senape di Digione\n- 1 cucchiaio di salsa di soia\n- 1 dado di carne\n- 1 cucchiaino di timo secco\n- sale e pepe\n- 320 g di riso parboiled\nPreparazione:\n1. Cuocete il riso secondo la confezione.\n2. Tagliate la carne a striscioline, affettate i funghi e tritate la cipolla. Rosolate tutto nel burro, poco alla volta.\n3. Versate la panna e unite la senape, la salsa di soia, il dado e il timo. Fate sobbollire per 10 minuti. Regolate di sale e servite con il riso.",
+  "rows": [
+   [
+    "Filetto di maiale"
+   ],
+   [
+    "Funghi champignon"
+   ],
+   [
+    "Panna da cucina",
+    "Panna da cucina light",
+    "Panna fresca"
+   ],
+   [
+    "Riso parboiled",
+    "Riso basmati",
+    "Riso jasmine"
+   ],
+   [
+    "Cipolla"
+   ]
+  ],
+  "last": [
+   "Riso parboiled",
+   "Riso basmati",
+   "Riso jasmine"
+  ],
+  "choice": "Panna fresca"
+ },
+ "tryffelpasta": {
+  "text": "Pasta ai funghi con olio al tartufo\n2 porzioni. Tempo: 25 minuti\nIngredienti:\n- 180 g di penne\n- 250 g di funghi champignon\n- 1 spicchio d’aglio\n- 1 cucchiaio di burro\n- 200 ml di panna da cucina\n- 40 g di Parmigiano Reggiano\n- 1 cucchiaino di olio al tartufo\n- 2 cucchiai di prezzemolo tritato\n- sale e pepe nero\nPreparazione:\n1. Cuocete la pasta.\n2. Affettate i funghi e saltateli nel burro a fuoco vivo finché l’acqua è evaporata. Unite l’aglio schiacciato.\n3. Versate la panna e fate restringere per 3 minuti. Incorporate il formaggio.\n4. Unite la pasta e mescolate. Condite con l’olio al tartufo e cospargete di prezzemolo.",
+  "rows": [
+   [
+    "Penne",
+    "Pasta corta",
+    "Spaghetti"
+   ],
+   [
+    "Funghi champignon"
+   ],
+   [
+    "Panna da cucina",
+    "Panna da cucina light"
+   ],
+   [
+    "Parmigiano Reggiano"
+   ]
+  ],
+  "missing": [
+   "olio al tartufo"
+  ]
+ },
+ "sockerkaka": {
+  "text": "Ciambella soffice alla vaniglia\n12 fette. Tempo: 55 minuti\nIngredienti:\n- 3 uova\n- 220 g di zucchero\n- 1 cucchiaino di estratto di vaniglia\n- 180 g di farina 00\n- 2 cucchiaini di lievito per dolci\n- 75 g di burro\n- 100 ml di latte parzialmente scremato\n- burro e pangrattato per lo stampo\nPreparazione:\n1. Scaldate il forno a 180 °C. Imburrate uno stampo da 1,5 litri e cospargetelo di pangrattato.\n2. Montate le uova con lo zucchero finché sono molto chiare e spumose. Unite la vaniglia.\n3. Sciogliete il burro, versate il latte e portate a bollore. Mescolate la farina con il lievito.\n4. Incorporate la farina e poi il latte caldo al composto di uova.\n5. Infornate nella parte bassa del forno per 35-40 minuti. Controllate la cottura con uno stecchino.",
+  "rows": [
+   [
+    "Uova"
+   ],
+   [
+    "Zucchero",
+    "Zucchero extrafino"
+   ],
+   [
+    "Farina 00",
+    "Farina 0"
+   ],
+   [
+    "Burro",
+    "Burro salato"
+   ],
+   [
+    "Latte parzialmente scremato",
+    "Latte intero"
+   ],
+   [
+    "Lievito per dolci"
+   ]
+  ]
+ }
+}

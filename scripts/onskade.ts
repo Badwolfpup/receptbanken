@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CatalogShelfSchema, GoodsSchema, PantryIngredientSchema } from '../src/schema.ts'
-import { foodItems, goodsItems, ingredientItems, searchItems } from '../src/sortiment.ts'
+import { goodsItems, searchItems, sortimentFood } from '../src/sortiment.ts'
 import { openWanted, withDone } from '../src/wanted.ts'
 import { DATA_DIR, GOODS_PATH, KATALOG_DIR } from './lib/paths.ts'
 import { readWanted, writeWanted } from './lib/wanted.ts'
@@ -26,7 +26,7 @@ if (command === 'klar') {
 } else {
   const pantry = jsonIn(join(DATA_DIR, 'ingredients')).map((x) => PantryIngredientSchema.parse(x))
   const shelves = jsonIn(KATALOG_DIR).map((x) => CatalogShelfSchema.parse(x))
-  const items = [...ingredientItems(pantry, shelves), ...goodsItems(GoodsSchema.parse(json(GOODS_PATH)).goods), ...foodItems(shelves, pantry)]
+  const items = [...sortimentFood(shelves, pantry), ...goodsItems(GoodsSchema.parse(json(GOODS_PATH)).goods, shelves)]
   const open = openWanted(wanted)
   if (open.length === 0) console.log('Inget nytt på listan.')
   for (const w of open) {

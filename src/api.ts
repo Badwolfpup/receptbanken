@@ -1,3 +1,9 @@
+import type { FoundPhoto, FoundPhotos, PhotoSource } from './photos.ts'
+import { onOutside } from './outside.ts'
+import type { OwnFood } from './ownFood.ts'
+import type { InShop } from './shops.ts'
+import { WrittenSchema, type LinkResult, type Written, type WrittenForm } from './written.ts'
+import { ProposalSchema, type Accept, type From, type Proposal, type Reading } from './proposal.ts'
 import {
   RecipeSchema,
   PantryIngredientSchema,
@@ -27,6 +33,7 @@ import {
   type WeightLog,
   type WeightEntry,
 } from './schema.ts'
+import { say } from './language.ts'
 
 /**
  * Client for the local write API in server/api.ts.
@@ -54,7 +61,7 @@ async function unwrap(response: Response): Promise<unknown> {
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     const payload = body as { error?: string; issues?: string[] } | null
-    throw new ApiError(payload?.error ?? `Request failed (${response.status})`, payload?.issues ?? [])
+    throw new ApiError(payload?.error ?? say('Fel {0}', response.status), payload?.issues ?? [])
   }
   return body
 }
@@ -122,6 +129,23 @@ export async function uploadImage(id: string, file: File): Promise<Recipe> {
   return RecipeSchema.parse(body.recipe)
 }
 
+/** Where a dish's or a vara's photos are asked for. */
+export type Pictured = `recipes/${string}` | `ingredients/${string}`
+
+/** Photos to choose among: `query` null for its own words, `from` null for Pexels when there is a key. */
+export async function findPhotos(of: Pictured, query: string | null, from: PhotoSource | null): Promise<FoundPhotos> {
+  const params = new URLSearchParams({ ...(query ? { q: query } : {}), ...(from ? { from } : {}) })
+  return (await unwrap(await fetch(`/api/${of}/foton?${params}`))) as FoundPhotos
+}
+
+const choose = async (of: Pictured, photo: FoundPhoto) => unwrap(await fetch(`/api/${of}/foton`, { method: 'POST', body: JSON.stringify(photo) }))
+export const choosePhoto = async (id: string, photo: FoundPhoto): Promise<Recipe> => RecipeSchema.parse(((await choose(`recipes/${id}`, photo)) as { recipe: unknown }).recipe)
+export const chooseFoodPhoto = async (id: string, photo: FoundPhoto): Promise<void> => void (await choose(`ingredients/${id}`, photo))
+
+/** The user's own picture of a vara; without one it goes back to its category's. */
+export const pictureFood = async (id: string, picture: Blob | null): Promise<PantryIngredient> =>
+  ((await unwrap(await fetch(`/api/egna-varor/${id}/bild`, picture ? { method: 'POST', headers: { 'Content-Type': picture.type }, body: picture } : { method: 'DELETE' }))) as { ingredient: PantryIngredient }).ingredient
+
 /**
  * URL for a recipe photo.
  *
@@ -133,11 +157,10 @@ export async function uploadImage(id: string, file: File): Promise<Recipe> {
 export const imageUrl = (recipe: Recipe): string | null =>
   recipe.image ? `${imageSrc(recipe.image.file)}?v=${encodeURIComponent(recipe.meta.updatedAt)}` : null
 
-/**
- * Where a file under data/images/ is served from: the local server's /api/images/, or the
- * folder the demo build was given (VITE_IMAGE_BASE), since a static page has no API.
- */
-export const imageSrc = (file: string): string => `${import.meta.env.VITE_IMAGE_BASE ?? '/api/images/'}${file}`
+/** Where a file under data/images/ is served from. The phone app has them in a place of its own (mobile/bank/files.ts). */
+export const imageSrc = (file: string): string => source(file)
+let source = (file: string): string => `/api/images/${file}`
+export const setImageSource = (from: (file: string) => string): void => void (source = from)
 
 export async function loadShelf(id: string): Promise<CatalogShelf> {
   const body = (await unwrap(await fetch(`/api/katalog/${encodeURIComponent(id)}`))) as { shelf: unknown }
@@ -271,6 +294,47 @@ export async function loadFoundRecipe(slug: string): Promise<{ recipe: FoundReci
   }
 }
 
+/** The recipe as the program reads it, for the user to go through before it is added. */
+export async function loadProposal(slug: string): Promise<Proposal> {
+  const body = (await unwrap(await fetch(`/api/receptapi/forslag/${encodeURIComponent(slug)}`))) as { proposal: unknown }
+  return ProposalSchema.parse(body.proposal)
+}
+
+/** One line read as the ingredient chosen; `sure` is false when how much it is has to be asked. */
+export async function readRowAs(slug: string, key: string, from: From): Promise<{ reading: Reading; sure: boolean }> {
+  return (await unwrap(await fetch('/api/receptapi/rad', { method: 'POST', body: JSON.stringify({ slug, key, from }) }))) as { reading: Reading; sure: boolean }
+}
+
+export async function addFoundRecipe(recipe: Accept): Promise<Recipe> {
+  const body = (await unwrap(await fetch('/api/receptapi/lagg-till', { method: 'POST', body: JSON.stringify(recipe) }))) as { recipe: unknown }
+  return RecipeSchema.parse(body.recipe)
+}
+
+/** The ingredient a choice will be, saved or not. */
+export async function ingredientOf(from: From): Promise<PantryIngredient> {
+  return ((await unwrap(await fetch('/api/egna/vara', { method: 'POST', body: JSON.stringify(from) }))) as { entry: PantryIngredient }).entry
+}
+
+/** The recipe at an address, kept to be gone through, or why it could not be read. */
+export const readAddress = async (url: string): Promise<LinkResult> =>
+  (await unwrap(await fetch('/api/egna/lank', { method: 'POST', body: JSON.stringify({ url }) }))) as LinkResult
+
+export const loadWritten = async (slug: string): Promise<Written> =>
+  WrittenSchema.parse(((await unwrap(await fetch(`/api/egna/${slug}`))) as { recipe: unknown }).recipe)
+export const dropWritten = async (slug: string): Promise<void> => void (await unwrap(await fetch(`/api/egna/${slug}`, { method: 'DELETE' })))
+export const saveWrittenRecipe = async (form: WrittenForm, slug: string | null): Promise<string> =>
+  ((await unwrap(await fetch(`/api/egna${slug ? `/${slug}` : ''}`, { method: slug ? 'PUT' : 'POST', body: JSON.stringify(form) }))) as { slug: string }).slug
+
+/** A vara of the user's own, new or changed; `recipes` is how many were counted anew. */
+export async function saveOwnFood(food: OwnFood & { from?: InShop }, id?: string, picture?: Blob): Promise<{ ingredient: PantryIngredient; recipes: number }> {
+  const saved = (await unwrap(await fetch(`/api/egna-varor${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(food) }))) as { ingredient: PantryIngredient; recipes: number }
+  return picture ? { ...saved, ingredient: await pictureFood(saved.ingredient.id, picture) } : saved
+}
+export const removeOwnFood = async (id: string): Promise<void> => void (await unwrap(await fetch(`/api/egna-varor/${id}`, { method: 'DELETE' })))
+
+/** One the program fetched, out of the bank again: its recipes keep only its name. */
+export const dropFetchedFood = async (id: string): Promise<void> => void (await unwrap(await fetch(`/api/egna-varor/${id}/recept`, { method: 'DELETE' })))
+
 export async function loadQueue(): Promise<RecipeQueue> {
   const body = (await unwrap(await fetch('/api/receptko'))) as { queue: unknown }
   return RecipeQueueSchema.parse(body.queue)
@@ -321,10 +385,6 @@ export async function replaceEverywhere(
   return { ingredient: PantryIngredientSchema.parse(body.ingredient), recipes: body.recipes, frukost: body.frukost }
 }
 
-/** A saved ingredient's photo, flagged when it is a packshot (shown contained, on white). */
-export const ingredientImage = (entry: PantryIngredient): { src: string; packshot: boolean } | null =>
-  entry.image ? { src: imageSrc(entry.image.file), packshot: entry.image.source === 'willys' } : null
-
 export { ApiError }
 
 /**
@@ -342,11 +402,16 @@ export async function loadIngredients(): Promise<PantryIngredient[]> {
   return out
 }
 
-export type WeightData = { profile: Profile; log: WeightLog }
+export type WeightData = { profile: Profile | null; log: WeightLog }
 
 export async function loadWeight(): Promise<WeightData> {
   const body = (await unwrap(await fetch('/api/weight'))) as { profile: unknown; log: unknown }
-  return { profile: ProfileSchema.parse(body.profile), log: WeightLogSchema.parse(body.log) }
+  return { profile: ProfileSchema.nullable().parse(body.profile), log: WeightLogSchema.parse(body.log) }
+}
+
+export async function saveProfile(profile: Profile): Promise<Profile> {
+  const body = (await unwrap(await fetch('/api/profil', { method: 'PUT', body: JSON.stringify(profile) }))) as { profile: unknown }
+  return ProfileSchema.parse(body.profile)
 }
 
 export async function saveWeight(entry: WeightEntry): Promise<WeightLog> {
@@ -437,3 +502,11 @@ export async function deleteWeight(date: string): Promise<WeightLog> {
   }
   return WeightLogSchema.parse(body.log)
 }
+
+// Kept for as long as the page is open, unless someone else changes what they are read from.
+onOutside((paths) => {
+  if (paths && !paths.some((p) => /^data\/(katalog|marinader|saser|butik)/.test(p))) return
+  marinadesOnce = null
+  saucesOnce = null
+  shelvesOnce = null
+})

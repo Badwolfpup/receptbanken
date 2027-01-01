@@ -1,3 +1,4 @@
+import { isSwedish } from '../src/language.ts'
 import type { Aisles, CatalogShelf, PantryIngredient } from '../src/schema.ts'
 import type { ShopLine } from './extras.ts'
 
@@ -14,6 +15,9 @@ export const SHOPS: { id: Shop; name: string; logo: string }[] = [
   { id: 'citygross', name: 'Citygross', logo: 'butiker/citygross.png' },
 ]
 
+/** The two are Swedish: in the other languages the list has one order and no logos. */
+export const hasShops = (): boolean => isSwedish()
+
 export type ShopData = {
   pantry: readonly PantryIngredient[]
   shelves: readonly CatalogShelf[]
@@ -25,27 +29,24 @@ const BOTH: Shop[] = ['willys', 'citygross']
 const CITYGROSS: Shop[] = ['citygross']
 const numeric = (code: string) => code.replace(/_[A-Z]+$/, '')
 
-/** A shelf product's code: on the line, or (extras saved before the code was kept) in its packshot's name. */
-function codeOf(line: ShopLine): string | undefined {
-  if (line.code) return numeric(line.code)
-  return line.image ? /(\d{6,})\.\w+$/.exec(line.image)?.[1] : undefined
-}
-
 /**
  * Where a line can be bought. A saved Willys product the user's Willys does not sell, a shelf
  * product marked so, or a Citygross product: Citygross only. Free text says nothing: no logo.
  * Everything else (table produce, spices, varor, Willys products): both.
  */
 export function shopsOf(line: ShopLine, data: ShopData): Shop[] {
+  if (!hasShops()) return []
   if (line.extra && !line.pantryId && !line.shelf && !line.vara) return []
   const id = line.extra ? line.pantryId : line.key
   const entry = id ? data.pantry.find((p) => p.id === id) : undefined
   if (entry) {
+    // The user's own vara: they know where it was bought.
+    if (entry.fdcDataType === 'Egen') return []
     if (entry.fdcDataType === 'Citygross') return CITYGROSS
     return data.notAtWillys.includes(entry.id) ? CITYGROSS : BOTH
   }
   if (line.shelf) {
-    const code = codeOf(line)
+    const code = line.code && numeric(line.code)
     const product = code
       ? data.shelves.find((s) => s.id === line.shelf)?.products.find((p) => numeric(p.code) === code)
       : undefined

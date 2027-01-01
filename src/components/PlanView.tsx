@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { imageUrl, loadPlan, loadShelves, savePlanEntry, clearPlanEntry } from '../api.ts'
 import { MEALS, mealOf, withMeal, type CatalogShelf, type Meal, type PantryIngredient, type Plan, type PlanEntry, type Recipe } from '../schema.ts'
+import { askConfirm } from '../ask.ts'
+import { onOutside } from '../outside.ts'
 import { sideNote, withSide } from '../serving.ts'
 import { formatKcal } from '../format.ts'
 import { bandVerdict } from '../bands.ts'
+import { useSettings } from '../settings.ts'
 import { recipeHref } from '../routing.ts'
 import { ShoppingListPanel } from './ShoppingListPanel.tsx'
 import { ProductPicker, Thumb, type PickerOption } from './ProductPicker.tsx'
+import { isBaking } from '../baking.ts'
 import { RecipePreview } from './RecipePreview.tsx'
 import type { ShoppingDay } from '../shoppingList.ts'
-import { DAYS, WEEKDAYS, dateLabel, fromIso, isoLocal, windowDays } from '../planDays.ts'
+import { DAYS, WEEKDAYS, dateLabel, fromIso, isoLocal, weekdayIn, windowDays } from '../planDays.ts'
+import { locale, say, word } from '../language.ts'
+import { Working } from './Working.tsx'
 
 type Props = {
   recipes: readonly Recipe[]
@@ -19,8 +25,8 @@ type Props = {
 
 /** The tab's name, and the word for a row's time ("kvällar", "luncher"). */
 const MEAL_NAME: Record<Meal, { tab: string; rows: string }> = {
-  middag: { tab: 'Middag', rows: 'kvällar' },
-  lunch: { tab: 'Lunch', rows: 'luncher' },
+  middag: { tab: say('Middag'), rows: say('kvällar') },
+  lunch: { tab: say('Lunch'), rows: 'luncher' },
 }
 
 export function PlanView({ recipes, pantry }: Props) {
@@ -40,6 +46,7 @@ export function PlanView({ recipes, pantry }: Props) {
   const [picking, setPicking] = useState<string | null>(null)
   /** A recipe opened with "Visa" in the picker, shown over it until Tillbaka or Välj. */
   const [previewing, setPreviewing] = useState<string | null>(null)
+  const [previewSide, setPreviewSide] = useState<string>()
   /** The dish's title with the evening's side: "Kalops med ris och rödbetor". */
   const sideTitle = (recipe: Recipe, side: string | undefined): string =>
     withSide(recipe, side, { pantry, shelves }).title
@@ -47,12 +54,13 @@ export function PlanView({ recipes, pantry }: Props) {
   useEffect(() => {
     loadPlan().then(setPlan, (e: Error) => setError(e.message))
     loadShelves().then(setShelves, () => setShelves([]))
+    return onOutside(() => void loadPlan().then(setPlan, () => undefined))
   }, [])
 
   // Archived recipes cannot be picked for a new evening, but an evening already
   // planned with one still shows it (byId below has every recipe).
   const sorted = useMemo(
-    () => recipes.filter((r) => !r.meta.archived).sort((a, b) => a.title.localeCompare(b.title, 'sv')),
+    () => recipes.filter((r) => !r.meta.archived && !isBaking(r)).sort((a, b) => a.title.localeCompare(b.title, locale())),
     [recipes],
   )
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes])
@@ -69,15 +77,14 @@ export function PlanView({ recipes, pantry }: Props) {
         ? [...sorted.filter((r) => r.tags.includes('lunch')), ...sorted.filter((r) => !r.tags.includes('lunch'))]
         : sorted
       ).map((r) => {
-        const src = imageUrl(r)
         return {
           id: r.id,
           name: r.title,
-          image: src ? { src, packshot: false } : null,
+          image: imageUrl(r),
           kcal: r.nutrition.perServing.kcal,
-          per: 'per portion',
+          per: say('per portion'),
           tags: r.tags.filter((t) => t !== 'middag' && t !== 'lunch'),
-          ...(meal === 'lunch' ? { section: r.tags.includes('lunch') ? 'Lunchrecept' : 'Middagsrecept' } : {}),
+          ...(meal === 'lunch' ? { section: r.tags.includes('lunch') ? say('Lunchrecept') : say('Middagsrecept') } : {}),
         }
       }),
     [sorted, meal],
@@ -108,10 +115,10 @@ export function PlanView({ recipes, pantry }: Props) {
 
   /*
    * The Handla tick and the portions are stored on the plan entry, shared with the
-   * phone: a day shopped for there stays unticked here. Portions are one when not
-   * set — the user cooks for the meal, not for lunch boxes, so the same dish twice
-   * in the week is two portions.
+   * phone: a day shopped for there stays unticked here. Portions not set are
+   * those in Inställningar.
    */
+  const { portions: usual } = useSettings()
   const save = async (entry: PlanEntry) => {
     setError(null)
     try {
@@ -127,7 +134,7 @@ export function PlanView({ recipes, pantry }: Props) {
     const { shop: _, ...rest } = entry
     void save(on ? rest : { ...rest, shop: false })
   }
-  const portionsOn = (date: string) => entryFor.get(date)?.portions ?? 1
+  const portionsOn = (date: string) => entryFor.get(date)?.portions ?? usual
   const setPortions = async (date: string, n: number) => {
     const entry = entryFor.get(date)
     if (!entry || n < 1 || n > 20) return
@@ -140,7 +147,7 @@ export function PlanView({ recipes, pantry }: Props) {
       const entry = entries.get(date)
       const recipe = byId.get(entry?.recipeId ?? '')
       return entry && recipe && entry.shop !== false
-        ? [{ recipe: withSide(recipe, entry.side, { pantry, shelves }), portions: entry.portions ?? 1 }]
+        ? [{ recipe: withSide(recipe, entry.side, { pantry, shelves }), portions: entry.portions ?? usual }]
         : []
     })
   })
@@ -150,7 +157,9 @@ export function PlanView({ recipes, pantry }: Props) {
    * the one above or below. "Skjut ner" makes this evening empty and pushes it and every
    * evening after it one step down — for a day eaten out, or a week planned a day too
    * early; what was on the last evening falls off. "Dra upp" is the way back: this
-   * evening goes, and every evening after it moves one step up; the last is left empty.
+   * evening's dish and every one after it move one step up, onto the evening above (2026-12-30, the user: until
+   * then the one pressed was dropped and the empty evening above stayed empty). On an empty evening the later ones
+   * move up onto it.
    * Either asks first when a dish would be lost. A dish keeps its portions, side and
    * Handla tick when it moves, as on the phone.
    * Written day by day through the same PUT and DELETE as everything else here.
@@ -181,19 +190,22 @@ export function PlanView({ recipes, pantry }: Props) {
   /** The day and dish a push down or a pull up would drop, as words for the question. */
   const lostAt = (date: string): string | null => {
     const entry = entryFor.get(date)
-    return entry ? `${entry.title} på ${WEEKDAYS[fromIso(date).getDay()]!.toLowerCase()} ${dateLabel(date)}` : null
+    return entry ? say('{0} på {1} {2}', entry.title, weekdayIn(date), dateLabel(date)) : null
   }
-  const pushDown = (i: number) => {
+  const pushDown = async (i: number) => {
     const lost = lostAt(rows[rows.length - 1]!)
-    if (lost && !window.confirm(`${lost} försvinner, eftersom allt flyttas ett steg ner. Vill du det?`)) return
+    if (lost && !(await askConfirm(say('Flytta ner allt?'), say('{0} försvinner, eftersom allt flyttas ett steg ner.', lost), say('Flytta ner')))) return
     const moves: [string, PlanEntry | undefined][] = []
     for (let at = rows.length - 1; at > i; at--) moves.push([rows[at]!, entryFor.get(rows[at - 1]!)])
     moves.push([rows[i]!, undefined])
     void rearrange(moves)
   }
-  const pullUp = (i: number) => {
+  /** The evening that is filled by a pull up from row i: the one above, or this one when it is empty itself. */
+  const pullOnto = (i: number) => (entryFor.has(rows[i]!) ? i - 1 : i)
+  const pullUp = async (from: number) => {
+    const i = pullOnto(from)
     const lost = lostAt(rows[i]!)
-    if (lost && !window.confirm(`${lost} försvinner, eftersom allt efter flyttas ett steg upp. Vill du det?`)) return
+    if (lost && !(await askConfirm(say('Flytta upp allt?'), say('{0} försvinner, eftersom allt under flyttas ett steg upp.', lost), say('Flytta upp')))) return
     const moves: [string, PlanEntry | undefined][] = []
     for (let at = i; at < rows.length - 1; at++) moves.push([rows[at]!, entryFor.get(rows[at + 1]!)])
     moves.push([rows[rows.length - 1]!, undefined])
@@ -224,15 +236,15 @@ export function PlanView({ recipes, pantry }: Props) {
 
   if (!plan) {
     return error ? (
-      <p className="font-sans text-[0.9rem] text-over">Kunde inte hämta planen: {error}</p>
+      <p className="font-sans text-[0.9rem] text-over">{say('Kunde inte hämta Veckan: {0}', error)}</p>
     ) : (
-      <p className="font-sans text-[0.9rem] text-ink-faint">Laddar…</p>
+      <p className="font-sans text-[0.9rem] text-ink-faint"><Working>{say('Laddar…')}</Working></p>
     )
   }
 
   return (
     <div className="max-w-4xl">
-      <div className="mb-4 flex gap-1" role="tablist" aria-label="Måltid">
+      <div className="mb-4 flex gap-1" role="tablist" aria-label={say('Måltid')}>
         {MEALS.map((m) => (
           <button
             key={m}
@@ -251,17 +263,19 @@ export function PlanView({ recipes, pantry }: Props) {
           </button>
         ))}
       </div>
-      <p className="numerals font-sans text-[0.95rem] text-ink-soft">
+      {planned === 0 ? (
+        <p className="font-sans text-[1.05rem] text-ink">{meal === 'lunch' ? say('Inga luncher valda än.') : say('Inga middagar valda än.')} {recipes.length === 0 && say('Du väljer bland dina recept, så lägg till ett först.')}</p>
+      ) : <p className="numerals font-sans text-[0.95rem] text-ink-soft">
         <span className="text-[1.6rem] font-bold text-teal">{planned}</span>
-        <span className="text-ink-faint"> / {DAYS}</span> {MEAL_NAME[meal].rows} planerade
+        <span className="text-ink-faint"> / {DAYS}</span>{say(' {0} planerade', MEAL_NAME[meal].rows)}
         {planned < DAYS && (
-          <span className="text-ink-faint">. {DAYS - planned} tomma, behövs det något nytt?</span>
+          <span className="text-ink-faint">{say('. {0} tomma, behövs det något nytt?', DAYS - planned)}</span>
         )}
-      </p>
+      </p>}
 
       {error && (
         <p className="mt-4 rounded-[16px] bg-accent-soft px-4 py-2 font-sans text-[0.85rem] text-ink">
-          Kunde inte spara: {error}
+          {say('Kunde inte spara: {0}', error)}
         </p>
       )}
 
@@ -271,7 +285,7 @@ export function PlanView({ recipes, pantry }: Props) {
           const recipe = entry ? byId.get(entry.recipeId) : undefined
           const weekday = WEEKDAYS[fromIso(date).getDay()]!
           const relative =
-            date === tonight ? 'I kväll' : date === today ? 'I dag' : date === tomorrow ? 'I morgon' : null
+            date === tonight ? say('I kväll') : date === today ? say('I dag') : date === tomorrow ? say('I morgon') : null
           return (
             <li
               key={date}
@@ -284,8 +298,8 @@ export function PlanView({ recipes, pantry }: Props) {
                 disabled={moving || savingDate !== null}
                 onUp={entry && index > 0 ? () => swap(index, index - 1) : undefined}
                 onDown={entry && index < rows.length - 1 ? () => swap(index, index + 1) : undefined}
-                onPush={anyFrom(index) && index < rows.length - 1 ? () => pushDown(index) : undefined}
-                onPull={anyAfter(index) ? () => pullUp(index) : undefined}
+                onPush={anyFrom(index) && index < rows.length - 1 ? () => void pushDown(index) : undefined}
+                onPull={pullOnto(index) >= 0 && anyAfter(pullOnto(index)) ? () => void pullUp(index) : undefined}
               />
               <div>
                 <p className="font-sans text-[0.95rem] font-semibold text-ink">{relative ?? weekday}</p>
@@ -300,12 +314,15 @@ export function PlanView({ recipes, pantry }: Props) {
                 <div className="flex w-full min-w-0 items-center rounded-[14px] p-1 transition-colors hover:bg-sunk/60">
                   <button
                     type="button"
-                    onClick={() => setPreviewing(recipe.id)}
-                    title={`Visa ${recipe.title}`}
+                    onClick={() => {
+                      setPreviewSide(entry?.side)
+                      setPreviewing(recipe.id)
+                    }}
+                    title={say('Visa {0}', recipe.title)}
                     className="group/card flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
                     <Thumb
-                      image={imageUrl(recipe) ? { src: imageUrl(recipe)!, packshot: false } : null}
+                      image={imageUrl(recipe)}
                       alt={recipe.title}
                       className="w-12 shrink-0"
                     />
@@ -325,19 +342,19 @@ export function PlanView({ recipes, pantry }: Props) {
                     type="button"
                     onClick={() => setPicking(date)}
                     disabled={savingDate === date}
-                    aria-label={`Byt ${meal} ${weekday} ${dateLabel(date)}`}
+                    aria-label={say('Byt {0} {1} {2}', word(meal), weekday, dateLabel(date))}
                     className="shrink-0 px-2 py-1 font-sans text-[0.8rem] text-ink-faint hover:text-accent disabled:opacity-50"
                   >
-                    Byt
+                    {say('Byt')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void choose(date, '')}
                     disabled={savingDate === date}
-                    aria-label={`Ta bort ${meal} ${weekday} ${dateLabel(date)}`}
+                    aria-label={say('Ta bort {0} {1} {2}', word(meal), weekday, dateLabel(date))}
                     className="shrink-0 px-2 py-1 font-sans text-[0.8rem] text-ink-faint hover:text-accent disabled:opacity-50"
                   >
-                    Ta bort
+                    {say('Ta bort¦ur veckan')}
                   </button>
                 </div>
               ) : (
@@ -352,10 +369,10 @@ export function PlanView({ recipes, pantry }: Props) {
                 >
                   <span className="aspect-square w-12 shrink-0 rounded-[10px] bg-sunk" aria-hidden="true" />
                   <span className={`min-w-0 flex-1 truncate font-sans text-[0.98rem] group-hover/card:text-accent ${entry ? 'text-ink' : 'text-ink-faint'}`}>
-                    {entry ? `${entry.title} (borttaget)` : 'Välj rätt…'}
+                    {entry ? say('{0} (borttaget)', entry.title) : say('Välj rätt…')}
                   </span>
                   <span className="shrink-0 pr-1 font-sans text-[0.8rem] text-ink-faint group-hover/card:text-accent">
-                    {entry ? 'Byt' : 'Välj'}
+                    {entry ? say('Byt') : say('Välj')}
                   </span>
                 </button>
               )}
@@ -371,7 +388,7 @@ export function PlanView({ recipes, pantry }: Props) {
                           onChange={(e) => setShopping(date, e.target.checked)}
                           className="accent-accent"
                         />
-                        Handla
+                        {say('Handla¦en dag')}
                       </label>
                       {shopping(date) && (
                         <span className="flex items-center overflow-hidden rounded-full border-[1.5px] border-rule">
@@ -379,18 +396,18 @@ export function PlanView({ recipes, pantry }: Props) {
                             type="button"
                             onClick={() => void setPortions(date, portionsOn(date) - 1)}
                             disabled={portionsOn(date) <= 1}
-                            aria-label={`Färre portioner ${weekday}`}
+                            aria-label={say('Färre portioner {0}', weekday)}
                             className="rounded-none px-2 text-ink-soft hover:bg-accent-soft hover:text-ink"
                           >
                             −
                           </button>
-                          <span className="numerals w-5 text-center text-ink" title="portioner">
+                          <span className="numerals w-5 text-center text-ink" title={say('portioner')}>
                             {portionsOn(date)}
                           </span>
                           <button
                             type="button"
                             onClick={() => void setPortions(date, portionsOn(date) + 1)}
-                            aria-label={`Fler portioner ${weekday}`}
+                            aria-label={say('Fler portioner {0}', weekday)}
                             className="rounded-none px-2 text-ink-soft hover:bg-accent-soft hover:text-ink"
                           >
                             +
@@ -403,13 +420,13 @@ export function PlanView({ recipes, pantry }: Props) {
                         bandVerdict(recipe.nutrition.perServing.kcal) === 'over' ? 'text-over' : 'text-teal'
                       }`}
                     >
-                      {formatKcal(recipe.nutrition.perServing.kcal)} kcal
+                      {say('{0} kcal', formatKcal(recipe.nutrition.perServing.kcal))}
                     </span>
                     <a
                       href={recipeHref(recipe.id)}
                       className="font-sans text-[0.8rem] text-ink-soft underline decoration-from-font underline-offset-4 hover:text-accent"
                     >
-                      Recept
+                      {say('Recept¦ett')}
                     </a>
                   </>
                 )}
@@ -421,11 +438,11 @@ export function PlanView({ recipes, pantry }: Props) {
 
       {picking && (
         <ProductPicker
-          title={`${MEAL_NAME[meal].tab} ${WEEKDAYS[fromIso(picking).getDay()]!.toLowerCase()} ${dateLabel(picking)}`}
+          title={`${MEAL_NAME[meal].tab} ${weekdayIn(picking)} ${dateLabel(picking)}`}
           options={pickerOptions}
           selected={entryFor.get(picking)?.recipeId ?? null}
           none={{
-            label: 'Ingen rätt',
+            label: say('Ingen rätt'),
             selected: !entryFor.has(picking),
             onSelect: () => {
               setPicking(null)
@@ -442,8 +459,10 @@ export function PlanView({ recipes, pantry }: Props) {
       )}
       {previewing && byId.get(previewing) && (
         <RecipePreview
-          recipe={byId.get(previewing)!}
+          // A planned evening is shown with what it is eaten with that evening.
+          recipe={withSide(byId.get(previewing)!, picking ? undefined : previewSide, { pantry, shelves })}
           pantry={pantry}
+          shelves={shelves}
           onBack={() => setPreviewing(null)}
           // From the picker it can be chosen; from a planned evening it already is.
           onChoose={
@@ -458,12 +477,12 @@ export function PlanView({ recipes, pantry }: Props) {
         />
       )}
 
-      <ShoppingListPanel days={shoppingDays} pantry={pantry} />
+      <ShoppingListPanel days={shoppingDays} pantry={pantry} shelves={shelves} />
 
       {history.length > 0 && (
         <details className="mt-12">
           <summary className="cursor-pointer font-sans text-[0.8rem] text-ink-faint hover:text-ink">
-            Tidigare ({history.length})
+            {say('Tidigare ({0})', history.length)}
           </summary>
           <ul className="mt-4 space-y-2">
             {history.map((e) => {
@@ -478,7 +497,7 @@ export function PlanView({ recipes, pantry }: Props) {
                       {recipe.title}
                     </a>
                   ) : (
-                    <span className="text-ink-soft">{e.title} (borttaget)</span>
+                    <span className="text-ink-soft">{say('{0} (borttaget)', e.title)}</span>
                   )}
                 </li>
               )
@@ -508,7 +527,7 @@ function MoveButtons({
   onDown?: () => void
   /** Empty this evening and push it and the rest one step down. */
   onPush?: () => void
-  /** Drop this evening's dish and pull the rest one step up. */
+  /** Pull this evening's dish and the rest one step up. */
   onPull?: () => void
 }) {
   const button = (label: string, title: string, onClick: (() => void) | undefined, path: string) =>
@@ -530,17 +549,17 @@ function MoveButtons({
     )
   return (
     <div className="grid grid-cols-2 place-items-center">
-      {button(`Flytta upp ${day}`, 'Byt plats med dagen ovanför', onUp, 'M5 12l5-5 5 5')}
+      {button(say('Flytta upp {0}', day), say('Byt plats med dagen ovanför'), onUp, 'M5 12l5-5 5 5')}
       {button(
-        `Dra upp: ta bort ${day} och flytta resten ett steg upp`,
-        'Dra upp: den här dagen töms och alla dagar efter flyttas ett steg upp',
+        say('Dra upp: flytta {0} och resten ett steg upp', day),
+        say('Dra upp: den här och alla dagar efter flyttas ett steg upp'),
         onPull,
         'M10 16V7M6 10.5l4-4 4 4M5 3.5h10',
       )}
-      {button(`Flytta ner ${day}`, 'Byt plats med dagen nedanför', onDown, 'M5 8l5 5 5-5')}
+      {button(say('Flytta ner {0}', day), say('Byt plats med dagen nedanför'), onDown, 'M5 8l5 5 5-5')}
       {button(
-        `Skjut ner: tom dag ${day}, flytta resten ett steg ner`,
-        'Skjut ner: tom dag här, den här och alla dagar efter flyttas ett steg ner',
+        say('Skjut ner: tom dag {0}, flytta resten ett steg ner', day),
+        say('Skjut ner: tom dag här, den här och alla dagar efter flyttas ett steg ner'),
         onPush,
         'M10 4v9M6 9.5l4 4 4-4M5 16.5h10',
       )}

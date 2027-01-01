@@ -21,6 +21,7 @@ import { ROOT } from './lib/paths.ts'
 import { loadPantry, slugifySwedish } from './lib/pantry.ts'
 import { getRecipe, originRating, requestsLeft, searchRecipes, type RapiIngredient } from './lib/receptapi.ts'
 import { fold } from '../src/filtering.ts'
+import { isWritten } from './lib/written.ts'
 
 const DRAFTS_DIR = join(ROOT, 'drafts')
 
@@ -120,7 +121,7 @@ async function importera(slug: string, id?: string): Promise<void> {
     tags: [] as string[],
     cuisine: r.cuisine,
     origin: r.source
-      ? { name: r.source.name, url: r.source.url, rating, via: 'ReceptAPI', viaUrl: r.url }
+      ? { name: r.source.name, url: r.source.url, rating, ...(isWritten(slug) ? {} : { via: 'ReceptAPI', viaUrl: r.url }) }
       : null,
     ingredients,
     steps: r.steps.map((s) => s.text),

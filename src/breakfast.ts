@@ -12,7 +12,8 @@
 
 import { resolveGrams, overridesFor } from './units.ts'
 import type { PantryIngredient } from './schema.ts'
-import { formatQuantity } from './format.ts'
+import { amountText } from './amounts.ts'
+import { say, word } from './language.ts'
 
 export type PricedRow = {
   key: string
@@ -22,9 +23,7 @@ export type PricedRow = {
   grams: number
   kcalPer100g: number
   /** The saved ingredient's picture, for the card the row is drawn as; null draws an empty square. */
-  image?: { src: string; packshot: boolean } | null
-  /** "Exempelbild" when the picture is a Willys packshot standing in for a table record. */
-  imageTitle?: string
+  image?: string | null
 }
 
 export const rowKcal = (row: PricedRow): number => (row.grams * row.kcalPer100g) / 100
@@ -41,8 +40,13 @@ const STEP: Readonly<Record<string, number>> = {
   klyfta: 0.25,
 }
 
+function stepOf(quantity: number, unit: string): number {
+  if (unit === 'ml') return quantity >= 100 ? 10 : quantity >= 20 ? 5 : 1
+  return STEP[unit] ?? 0.1
+}
+
 export function roundForUnit(quantity: number, unit: string): number {
-  const step = STEP[unit] ?? 0.1
+  const step = stepOf(quantity, unit)
   // Never round an ingredient away entirely; the smallest step stays.
   // The final rounding strips float noise: 23 × 0,1 is 2,3000000000000003.
   return Math.round(Math.max(step, Math.round(quantity / step) * step) * 1000) / 1000
@@ -72,9 +76,10 @@ export function cardKcal(
   exact = false,
 ): { kcal: number; per: string } | null {
   const perOne = !exact && (unit === 'st' || unit === 'dl')
+  if (!exact && unit === 'ml') quantity = 100
   try {
     const row = priceItem('card', entry, perOne ? 1 : quantity, unit)
-    const per = perOne ? `per ${unit}` : `${exact ? 'för' : 'per'} ${formatQuantity(quantity)} ${unit}`
+    const per = perOne ? (unit === 'st' ? say('per st') : say('per {0}', word(unit))) : `${exact ? say('för') : say('per')} ${amountText(quantity, unit)}`
     return { kcal: rowKcal(row), per }
   } catch {
     return null
@@ -89,17 +94,8 @@ export function scaleRows(rows: readonly PricedRow[], factor: number): PricedRow
   })
 }
 
-/** Scale rows so their total lands as near the target as measurable amounts allow. */
-export function scaleToKcal(rows: readonly PricedRow[], targetKcal: number): PricedRow[] {
-  const base = totalKcal(rows)
-  return base > 0 ? scaleRows(rows, targetKcal / base) : [...rows]
-}
-
 /** Slider bounds. Wide on purpose: the tab shows numbers, it does not judge them. */
 export const SLIDER = { min: 100, max: 700, step: 10 } as const
-
-export const roundToStep = (kcal: number): number =>
-  Math.min(SLIDER.max, Math.max(SLIDER.min, Math.round(kcal / SLIDER.step) * SLIDER.step))
 
 /** Recipes shown in the Frukost tab rather than the main list, the Veckan picker or the tag chips. */
 export const isBreakfast = (recipe: { tags: readonly string[] }): boolean => recipe.tags.includes('frukost')

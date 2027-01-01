@@ -11,7 +11,7 @@ const read = (): Method => {
   }
 }
 
-/** Ugn or Airfryer, remembered on this device (web app and phone alike): the last tab chosen. */
+/** Ugn or Airfryer, remembered on this device (program and phone alike): the last tab chosen. */
 export function useMethod(): [Method, (method: Method) => void] {
   const [method, setMethod] = useState<Method>(read)
   const choose = (next: Method) => {

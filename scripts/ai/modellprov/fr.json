@@ -1,0 +1,132 @@
+{
+ "kottfarssas": {
+  "text": "Spaghettis à la bolognaise\n4 personnes. Temps : 45 minutes\nIngrédients :\n- 500 g de bœuf haché\n- 1 oignon\n- 2 gousses d’ail\n- 1 carotte\n- 2 c. à soupe de concentré de tomate\n- 400 g de tomates concassées\n- 1 cube de bouillon de bœuf\n- 20 cl d’eau\n- 1 c. à soupe d’huile d’olive\n- 1 c. à café d’origan séché\n- sel et poivre noir\n- 320 g de spaghettis\n- 50 g de parmesan râpé pour servir\nPréparation :\n1. Hachez finement l’oignon et l’ail, râpez la carotte. Faites-les revenir dans l’huile jusqu’à ce que l’oignon soit tendre.\n2. Ajoutez la viande et faites-la dorer. Incorporez le concentré de tomate et laissez cuire une minute.\n3. Versez les tomates et l’eau, émiettez le cube de bouillon et ajoutez l’origan. Laissez mijoter à feu doux au moins 25 minutes. Rectifiez l’assaisonnement.\n4. Faites cuire les spaghettis selon le paquet. Servez avec le parmesan.",
+  "rows": [
+   [
+    "Bœuf haché",
+    "Bœuf haché 5 % MG"
+   ],
+   [
+    "Tomates concassées"
+   ],
+   [
+    "Spaghetti",
+    "Pâtes"
+   ],
+   [
+    "Oignon"
+   ],
+   [
+    "Parmesan",
+    "Parmesan râpé"
+   ]
+  ],
+  "last": [
+   "Spaghetti",
+   "Pâtes"
+  ]
+ },
+ "kyckling-i-ugn": {
+  "text": "Poulet au citron et légumes racines au four\n4 personnes. Temps : 1 heure\nIngrédients :\n- 700 g de hauts de cuisse de poulet désossés\n- 700 g de pommes de terre\n- 3 carottes\n- 2 panais\n- 1 oignon\n- 1 citron\n- 3 gousses d’ail\n- 4 c. à soupe d’huile d’olive\n- 1 c. à soupe de miel\n- 2 c. à café de thym séché\n- 1 1/2 c. à café de sel\n- poivre noir\nPréparation :\n1. Préchauffez le four à 220 °C. Coupez les légumes en morceaux et étalez-les sur une plaque avec la moitié de l’huile et du sel.\n2. Mélangez le reste de l’huile avec le jus de citron, le miel, l’ail pressé, le thym, le sel et le poivre. Enrobez-en le poulet.\n3. Faites rôtir les légumes 20 minutes. Posez le poulet dessus et poursuivez 20 minutes, jusqu’à ce qu’il soit bien cuit.",
+  "rows": [
+   [
+    "Hauts de cuisse de poulet désossés",
+    "Blanc de poulet"
+   ],
+   [
+    "Pomme de terre"
+   ],
+   [
+    "Carotte"
+   ],
+   [
+    "Panais"
+   ],
+   [
+    "Huile d’olive"
+   ],
+   [
+    "Citron"
+   ]
+  ]
+ },
+ "flaskfilegryta": {
+  "text": "Filet mignon de porc à la crème et aux champignons\n4 personnes. Temps : 40 minutes\nIngrédients :\n- 600 g de filet mignon de porc\n- 250 g de champignons de Paris\n- 1 oignon\n- 75 g de beurre\n- 50 cl de crème liquide entière\n- 1 c. à soupe de moutarde\n- 1 c. à soupe de sauce soja\n- 1 cube de bouillon de bœuf\n- 1 c. à café de thym séché\n- sel et poivre\n- 320 g de riz long grain\nPréparation :\n1. Faites cuire le riz selon le paquet.\n2. Coupez la viande en lanières, émincez les champignons et hachez l’oignon. Faites tout dorer dans le beurre, en plusieurs fois.\n3. Versez la crème, ajoutez la moutarde, la sauce soja, le bouillon et le thym. Laissez mijoter 10 minutes. Assaisonnez et servez avec le riz.",
+  "rows": [
+   [
+    "Filet mignon de porc"
+   ],
+   [
+    "Champignons de Paris"
+   ],
+   [
+    "Crème liquide légère",
+    "Crème liquide entière",
+    "Crème fraîche légère"
+   ],
+   [
+    "Riz long grain",
+    "Riz basmati",
+    "Riz thaï"
+   ],
+   [
+    "Oignon"
+   ]
+  ],
+  "last": [
+   "Riz long grain",
+   "Riz basmati",
+   "Riz thaï"
+  ],
+  "choice": "Crème liquide entière"
+ },
+ "tryffelpasta": {
+  "text": "Pâtes aux champignons et à l’huile de truffe\n2 personnes. Temps : 25 minutes\nIngrédients :\n- 180 g de pâtes\n- 250 g de champignons de Paris\n- 1 gousse d’ail\n- 1 c. à soupe de beurre\n- 20 cl de crème liquide légère\n- 40 g de parmesan\n- 1 c. à café d’huile de truffe\n- 2 c. à soupe de persil haché\n- sel et poivre noir\nPréparation :\n1. Faites cuire les pâtes.\n2. Émincez les champignons et faites-les sauter dans le beurre à feu vif jusqu’à évaporation de l’eau. Ajoutez l’ail pressé.\n3. Versez la crème et laissez réduire 3 minutes. Incorporez le fromage.\n4. Ajoutez les pâtes et mélangez. Arrosez d’huile de truffe et parsemez de persil.",
+  "rows": [
+   [
+    "Pâtes",
+    "Spaghetti",
+    "Penne"
+   ],
+   [
+    "Champignons de Paris"
+   ],
+   [
+    "Crème liquide légère"
+   ],
+   [
+    "Parmesan",
+    "Parmesan râpé"
+   ]
+  ],
+  "missing": [
+   "huile de truffe"
+  ]
+ },
+ "sockerkaka": {
+  "text": "Gâteau moelleux à la vanille\n12 parts. Temps : 55 minutes\nIngrédients :\n- 3 œufs\n- 220 g de sucre\n- 1 c. à café d’extrait de vanille\n- 180 g de farine\n- 2 c. à café de levure chimique\n- 75 g de beurre doux\n- 10 cl de lait demi-écrémé\n- beurre et chapelure pour le moule\nPréparation :\n1. Préchauffez le four à 180 °C. Beurrez un moule de 1,5 litre et saupoudrez-le de chapelure.\n2. Fouettez les œufs et le sucre jusqu’à ce que le mélange soit bien blanc et mousseux. Ajoutez la vanille.\n3. Faites fondre le beurre, versez le lait et portez à ébullition. Mélangez la farine et la levure.\n4. Incorporez la farine, puis le lait chaud, à la préparation aux œufs.\n5. Enfournez en bas du four pour 35 à 40 minutes. Vérifiez la cuisson avec un pique en bois.",
+  "rows": [
+   [
+    "Œufs"
+   ],
+   [
+    "Sucre"
+   ],
+   [
+    "Farine",
+    "Farine de gâteaux"
+   ],
+   [
+    "Beurre doux",
+    "Beurre demi-sel"
+   ],
+   [
+    "Lait demi-écrémé",
+    "Lait entier"
+   ],
+   [
+    "Levure chimique"
+   ]
+  ]
+ }
+}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { clearPlanEntry, loadPlan, savePlanEntry } from '../api.ts'
 import { MEALS, mealOf, withMeal, type Meal, type Plan, type Recipe } from '../schema.ts'
-import { WEEKDAYS, dateLabel, fromIso, windowDays } from '../planDays.ts'
+import { askConfirm } from '../ask.ts'
+import { onOutside } from '../outside.ts'
+import { WEEKDAYS, dateLabel, fromIso, shortDay, windowDays } from '../planDays.ts'
+import { say } from '../language.ts'
 
 type Props = {
   recipe: Recipe
@@ -20,18 +23,19 @@ export function PlanChips({ recipe }: Props) {
 
   useEffect(() => {
     loadPlan().then(setPlan, (e: Error) => setError(e.message))
+    return onOutside(() => void loadPlan().then(setPlan, () => undefined))
   }, [])
 
-  if (!plan) return error ? <p className="mt-6 font-sans text-[0.8rem] text-over">Kunde inte hämta Veckan: {error}</p> : null
+  if (!plan) return error ? <p className="mt-6 font-sans text-[0.8rem] text-over">{say('Kunde inte hämta Veckan: {0}', error)}</p> : null
 
   const entryFor = new Map(plan.entries.filter((e) => mealOf(e) === meal).map((e) => [e.date, e]))
-  const mealWord = meal === 'lunch' ? 'lunch' : 'middag'
+  const mealWord = meal === 'lunch' ? say('lunch') : say('middag')
 
   const toggle = async (date: string) => {
     const entry = entryFor.get(date)
     if (entry && entry.recipeId !== recipe.id) {
       const day = `${WEEKDAYS[fromIso(date).getDay()]} ${dateLabel(date)}`
-      if (!window.confirm(`${day} har redan ${entry.title} till ${mealWord}. Byta till ${recipe.title}?`)) return
+      if (!(await askConfirm(say('Byta rätt?'), say('{0} har redan {1} till {2}. Vill du ha {3} i stället?', day, entry.title, mealWord, recipe.title), say('Byt')))) return
     }
     setSaving(true)
     setError(null)
@@ -51,8 +55,8 @@ export function PlanChips({ recipe }: Props) {
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-sans text-[0.8rem] text-ink-faint">Veckan</span>
-        <span className="mr-2 flex overflow-hidden rounded-full border border-rule" role="radiogroup" aria-label="Måltid">
+        <span className="font-sans text-[0.8rem] text-ink-faint">{say('Veckan')}</span>
+        <span className="mr-2 flex overflow-hidden rounded-full border border-rule" role="radiogroup" aria-label={say('Måltid')}>
           {MEALS.map((m) => (
             <button
               key={m}
@@ -64,7 +68,7 @@ export function PlanChips({ recipe }: Props) {
                 meal === m ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink'
               }`}
             >
-              {m === 'lunch' ? 'Lunch' : 'Middag'}
+              {m === 'lunch' ? say('Lunch') : say('Middag')}
             </button>
           ))}
         </span>
@@ -86,19 +90,19 @@ export function PlanChips({ recipe }: Props) {
               aria-pressed={mine}
               title={
                 mine
-                  ? `${weekday} ${dateLabel(date)}, ${mealWord}: den här rätten — klicka för att ta bort`
+                  ? say('{0} {1}, {2}: den här rätten — klicka för att ta bort', weekday, dateLabel(date), mealWord)
                   : entry
                     ? `${weekday} ${dateLabel(date)}: ${entry.title}`
-                    : `${weekday} ${dateLabel(date)}: ledig`
+                    : say('{0} {1}: ledig', weekday, dateLabel(date))
               }
               className={`numerals border px-3 py-1 font-sans text-[0.8rem] transition-colors disabled:opacity-50 ${state}`}
             >
-              {weekday.slice(0, 3)} {fromIso(date).getDate()}
+              {shortDay(date)} {fromIso(date).getDate()}
             </button>
           )
         })}
       </div>
-      {error && <p className="mt-2 font-sans text-[0.8rem] text-over">Kunde inte spara: {error}</p>}
+      {error && <p className="mt-2 font-sans text-[0.8rem] text-over">{say('Kunde inte spara: {0}', error)}</p>}
     </div>
   )
 }

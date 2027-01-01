@@ -1,8 +1,9 @@
+import { amountText } from '../amounts.ts'
 import { useEffect, useMemo, useState } from 'react'
+import { onPhone } from '../onPhone.ts'
 import {
   imageUrl,
   imageSrc,
-  ingredientImage,
   saveRecipe,
   deleteRecipe,
   loadShelves,
@@ -16,6 +17,7 @@ import {
   scaleToGrams,
   totalMinutes,
   type CatalogShelf,
+  type ClipSpec,
   type Ingredient,
   type PantryIngredient,
   type Recipe,
@@ -32,6 +34,8 @@ import {
   type PartKind,
 } from '../parts.ts'
 import type { Marinade, Sauce } from '../schema.ts'
+import { BuyDialog } from './BuyDialog.tsx'
+import { BAKNING, KindSwitch, MadeField, MAT } from './BakingFields.tsx'
 import { PartPreview } from './PartPreview.tsx'
 import { PartSteps } from './PartSteps.tsx'
 import { GramsDialog } from './GramsDialog.tsx'
@@ -40,35 +44,53 @@ import { swapTitle } from '../title.ts'
 const KINDS: readonly PartKind[] = ['marinade', 'sauce']
 /** The words around each kind on the recipe page. */
 const PART_TEXT = {
-  marinade: { none: null, inTitle: 'I marinaden', note: 'hela marinaden räknas i kalorierna' },
-  sauce: { none: 'Ingen sås', inTitle: 'I såsen', note: 'räknat för receptets portioner' },
+  marinade: { none: null, inTitle: say('I marinaden'), note: say('hela marinaden räknas i kalorierna') },
+  sauce: { none: say('Ingen sås'), inTitle: say('I såsen'), note: say('räknat för receptets portioner') },
 } as const
 import { resolveGrams, overridesFor, normalizeUnit, MASS_TO_GRAMS } from '../units.ts'
-import { formatKcal, formatMinutes, formatServings, formatQuantity, formatAmount } from '../format.ts'
+import { formatKcal, formatMinutes, formatAmount } from '../format.ts'
 import { ARCHIVE_HREF, goToList } from '../routing.ts'
+import { OwnFoodDialog } from './OwnFoodDialog.tsx'
+import { usualPortions } from '../settings.ts'
+import { ChangeButton } from './ChangeRecipe.tsx'
 import { IngredientTable, shownQuantity, type TableRow } from './IngredientTable.tsx'
 import { PhotoDropzone } from './PhotoDropzone.tsx'
+import { PhotoCredit, PhotoPicker } from './PhotoPicker.tsx'
 import { Stars } from './Stars.tsx'
 import { CopyImageButton } from './CopyImageButton.tsx'
 import type { CardSpec } from '../recipeImage.ts'
+import { goodsPicture } from '../pictures.ts'
 import { ProductPicker, Thumb } from './ProductPicker.tsx'
 import { PlanChips } from './PlanChips.tsx'
 import { MethodTabs } from './MethodTabs.tsx'
-import { hasMethods, stepsFor } from '../method.ts'
+import { hasMethods } from '../method.ts'
+import { meatRow, swapMeatTitle } from '../meat.ts'
+import { plannedSteps } from '../stepPlan.ts'
+import { clipsOn } from '../clipsOn.ts'
+import { clipsOf, withClips } from '../stepClips.ts'
+import { sideLook } from '../../mobile/clips/recept.mjs'
+import { ClipDialog } from './ClipDialog.tsx'
+import { StepEditor, type StepEditStart } from './StepEditor.tsx'
+import { cookingChanged, openCooking } from '../cook.ts'
+import { ClipsLine, StepClipRow } from './StepClipRow.tsx'
+import { BatchSize } from './BatchSize.tsx'
+import { ChoiceBox } from './ChoiceBox.tsx'
 import { useMethod } from '../useMethod.ts'
+import { askPieceGrams } from '../ask.ts'
+import { asBaking, BATCHES, batchOf, formatBatches, formatMakes, formatYield, isBaking, perOne, type MakesUnit } from '../baking.ts'
 import { bandText, bandVerdict } from '../bands.ts'
 import { blendParts, withBeefPercent } from '../blend.ts'
-import { isBreakfast, roundForUnit } from '../breakfast.ts'
+import { onBreakfastPage } from '../aiOn.ts'
+import { roundForUnit } from '../breakfast.ts'
 import {
   parseShelfId,
-  promptPieceGrams,
   goesLast,
-  imageTitle,
   lastWithinSections,
   isServingBase,
   servingEntries,
   SERVING_SECTION,
   TOPPINGS_SECTION,
+  meatOptions,
   replacementOptions,
   sideOptions,
   shelvesFor as shelvesForRow,
@@ -76,6 +98,8 @@ import {
   withProduct,
   withProductSameGrams,
 } from '../pickerOptions.ts'
+import { inSentence, parseNumber, say, word } from '../language.ts'
+import { tablesNamed } from '../shops.ts'
 
 type Props = {
   recipe: Recipe
@@ -87,9 +111,6 @@ type Props = {
   onIngredientSaved: (entry: PantryIngredient) => void
 }
 
-/** Portions the "Laga för" stepper opens on. */
-const DEFAULT_COOK_FOR = 1
-
 export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredientSaved }: Props) {
   /**
    * How many portions you intend to cook, which is not the same as how many the
@@ -98,15 +119,20 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
    * does not make a portion of it more fattening. The UI says so explicitly,
    * because a number that refuses to move looks broken otherwise.
    *
-   * Always starts at 1, whatever the recipe makes: the user cooks for the meal
-   * in front of them, rarely for a lunch box too (2026-10-25; it was 2 before).
+   * Starts at the portions in Inställningar, whatever the recipe makes.
    */
-  const [cookFor, setCookFor] = useState(DEFAULT_COOK_FOR)
+  const [cookFor, setCookFor] = useState(usualPortions(recipe))
+  /** Baked by the batch, so this follows how many the recipe makes when that is corrected. */
+  const baked = isBaking(recipe)
+  const batch = cookFor / batchOf(recipe)
+  /** Mat or Bakning och dessert, and how many it makes, while it is being changed. */
+  const [kindDraft, setKindDraft] = useState<{ count: number; unit: MakesUnit | null } | null>(null)
+  const [buying, setBuying] = useState(false)
   /** Ugn or Airfryer over the steps, for a recipe that has both (src/method.ts). */
   const [method, setMethod] = useMethod()
-  const steps = stepsFor(recipe, method)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const scale = cookFor / recipe.servings
@@ -153,7 +179,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   }
 
   const parseAmount = (text: string): number | null => {
-    const value = Number(text.trim().replace(',', '.'))
+    const value = parseNumber(text)
     return Number.isFinite(value) && value > 0 ? value : null
   }
 
@@ -183,7 +209,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
         quantity,
         grams,
         computed: scaleToGrams(base.per100g, grams),
-        conversionNote: `${formatQuantity(quantity)} ${base.unit} = ${formatAmount(grams)} g (skalat från receptets ${formatQuantity(base.quantity)} ${base.unit}); ${base.conversionNote}`,
+        conversionNote: say('{0} = {1} g (skalat från receptets {2}); {3}', amountText(quantity, base.unit), formatAmount(grams), amountText(base.quantity, base.unit), base.conversionNote),
       }
     }
     const entry = pantryFor(base)
@@ -236,6 +262,13 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
    */
   const shelvesFor = (ingredient: Ingredient): CatalogShelf[] => shelvesForRow(ingredient, pantry, shelves)
 
+  /** The dish's meat, when it can be another kind (src/meat.ts). */
+  const isMeat = (key: number): boolean => {
+    if (!recipe.swapMeat) return false
+    const row = working.rows.find((r) => r.key === key)
+    return row !== undefined && meatRow(working.rows.map((r) => r.asWritten)) === row.asWritten
+  }
+
   /**
    * The kinds a side-dish row can be: the four bases for a row under "Till
    * servering" (Ris, Pasta, Potatis, Bröd), otherwise its own ingredient and
@@ -276,12 +309,11 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           unit: row.unit,
           units: entry?.units ?? [row.asWritten.unit],
           side: !lockedRow(row) && sideKinds(row).length > 0,
-          replaceable: !lockedRow(row) && shelvesFor(row.asWritten).length > 0,
+          replaceable: !lockedRow(row) && (shelvesFor(row.asWritten).length > 0 || isMeat(row.key)),
           locked: lockedRow(row),
           weighable: entry !== undefined && !blendParts(entry, pantry) && MASS_TO_GRAMS[normalizeUnit(row.unit)] === undefined,
           replacedFrom: wasBefore(row),
-          image: entry ? ingredientImage(entry) : null,
-          imageTitle: imageTitle(entry),
+          image: goodsPicture(entry),
           beefPercent: blendParts(entry, pantry) ? (row.asWritten.beefPercent ?? 50) : null,
         }
       }),
@@ -309,6 +341,20 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
     [tableRows],
   )
 
+  /** The steps follow what is chosen under Till servering, also before it is saved. */
+  const breakfast = onBreakfastPage(recipe)
+  const planned = plannedSteps({ ...recipe, ingredients: [...effective] }, method, { pantry, shelves })
+  const steps = planned.map((s) => s.text)
+  /** Clips for Laga-läget. A recipe taken apart in small steps has its own, except in the air fryer. */
+  const smallSteps = clipsOn && method === 'ugn' && !!recipe.moments
+  const [askClips, setAskClips] = useState(false)
+  const [clipStep, setClipStep] = useState<number | null>(null)
+  const stepClips = clipsOn && !smallSteps && !breakfast ? clipsOf({ ...recipe, ingredients: [...effective] }, planned, method, askClips) : null
+  /** The steps being changed (StepEditor.tsx), and the ingredient added last, which may belong in one of them. */
+  const [stepEdit, setStepEdit] = useState<{ start: StepEditStart } | null>(null)
+  const [justAdded, setJustAdded] = useState<string | null>(null)
+  const clipSide = sideLook(effective.find((i) => i.section === SERVING_SECTION)?.name)
+
   const dirty =
     working.parts.marinade !== recipe.marinade ||
     working.parts.sauce !== recipe.sauce ||
@@ -323,7 +369,9 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
    */
   const shownTitle = working.rows.reduce((title, row) => {
     const written = row.key <= recipe.ingredients.length ? recipe.ingredients[row.key - 1] : undefined
-    return written ? swapTitle(title, pantryFor(written), pantryFor(row.asWritten)) : title
+    if (!written || written.name === row.asWritten.name) return title
+    const swapped = swapTitle(title, pantryFor(written), pantryFor(row.asWritten))
+    return swapped === title ? swapMeatTitle(title, written.name, row.asWritten.name) : swapped
   }, recipe.title)
 
   /** Köttfärs at another share of nötfärs: the grams stay, the calories follow (src/blend.ts). */
@@ -434,7 +482,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
   const replaceProduct = (key: number, entry: PantryIngredient, sameGrams = false) => {
     const row = working.rows.find((r) => r.key === key)
     if (!row) return
-    if (!replacedRow(row, entry, sameGrams)) throw new Error(`${entry.name} går inte att räkna i ${row.unit}`)
+    if (!replacedRow(row, entry, sameGrams)) throw new Error(say('{0} går inte att räkna i {1}', entry.name, row.unit))
     // Re-derived from the latest rows, so an amount typed while a product was saving survives.
     setWorking((prev) => ({
       ...prev,
@@ -448,6 +496,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
     if (!row) return { options: [], selected: null }
     const current = priceRow(row)
     const shown = Math.round(current.quantity * scale * 1000) / 1000
+    if (isMeat(key)) return meatOptions(recipe, current, current.grams * scale, pantry, shelves)
     return replacementOptions(row.asWritten, shown, current.unit, pantry, shelves, current.grams * scale)
   }
 
@@ -469,7 +518,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
     // Grouped shelves (filé, med ben): keep the grams of meat — klubbor for filé, or vingar for klubbor.
     const sameGrams = choice.initialTab !== undefined
     if (ref) {
-      const pieceGrams = option?.askPieceGrams ? promptPieceGrams(option.name) : undefined
+      const pieceGrams = option?.askPieceGrams ? await askPieceGrams(option.name) : undefined
       if (pieceGrams === null) return
       entry = (await promoteProduct({ ...ref, pieceGrams })).ingredient
       onIngredientSaved(entry)
@@ -516,7 +565,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       setWeighNote(
         result.recipes.length === 0
           ? null
-          : `Även ändrat i ${result.recipes.map((c) => `${c.title} (${formatKcal(c.before)} → ${formatKcal(c.after)} kcal)`).join(', ')}.`,
+          : say('Även ändrat i {0}.', result.recipes.map((c) => say('{0} ({1} → {2} kcal)', c.title, formatKcal(c.before), formatKcal(c.after))).join(', ')),
       )
     })
 
@@ -606,7 +655,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
 
   const partLine = (row: Ingredient): string => {
     const quantity = scale === 1 ? row.quantity : roundForUnit(row.quantity * scale, row.unit)
-    return `${formatQuantity(quantity)} ${row.unit} ${row.name}`
+    return `${amountText(quantity, row.unit)} ${row.name}`
   }
 
   /**
@@ -657,11 +706,11 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
         type="button"
         onClick={() => setChoosing(kind)}
         disabled={!canChoose}
-        title={`${PARTS[kind].pick} (sparas med Spara ändringar)`}
+        title={say('{0} (sparas med Spara ändringar)', PARTS[kind].pick)}
         className="group/card flex w-full items-center gap-3 rounded-[14px] border border-rule p-1.5 text-left font-sans hover:border-ink-faint disabled:cursor-default disabled:hover:border-rule"
       >
         <Thumb
-          image={file?.image ? { src: imageSrc(file.image.file), packshot: false } : null}
+          image={file?.image ? imageSrc(file.image.file) : null}
           alt={slot.name}
           className="w-11 shrink-0"
         />
@@ -671,13 +720,15 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
         </span>
         {canChoose && (
           <span className="shrink-0 pr-1.5 text-[0.85rem] text-ink-faint group-hover/card:text-accent">
-            {slot.id === null ? 'Välj' : 'Byt'}
+            {slot.id === null ? say('Välj') : say('Byt')}
           </span>
         )}
       </button>
     )
   }
 
+  /** The name of a vara of the user's own being made in "Lägg till en ingrediens". */
+  const [creating, setCreating] = useState<string | null>(null)
   const addRow = (pantryId: string) => {
     const entry = pantry.find((p) => p.id === pantryId)
     if (entry) addEntry(entry)
@@ -715,6 +766,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       const row = { key: prev.nextKey, asWritten: section ? { ...ingredient, section } : ingredient, unit }
       return { ...prev, rows: [...prev.rows.slice(0, at), row, ...prev.rows.slice(at)], nextKey: prev.nextKey + 1 }
     })
+    setJustAdded(entry.name)
   }
 
   /**
@@ -724,15 +776,15 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
    */
   const ingredientCard = (): CardSpec => ({
     kind: 'ingredients',
-    kicker: 'Ingredienser',
+    kicker: say('Ingredienser'),
     title: shownTitle,
-    subtitle: hasMethods(recipe) ? `${formatServings(cookFor)}, ${method === 'airfryer' ? 'airfryer' : 'ugn'}` : formatServings(cookFor),
+    subtitle: hasMethods(recipe) ? `${formatYield(recipe, cookFor)}, ${method === 'airfryer' ? 'airfryer' : 'ugn'}` : formatYield(recipe, cookFor),
     items: displayRows.flatMap((row, i) => [
       ...(row.ingredient.section && row.ingredient.section !== displayRows[i - 1]?.ingredient.section
-        ? [{ lead: '', text: row.ingredient.section, heading: true }]
+        ? [{ lead: '', text: word(row.ingredient.section), heading: true }]
         : []),
       {
-        lead: `${formatQuantity(shownQuantity(row, scale))} ${row.unit}`,
+        lead: amountText(shownQuantity(row, scale), row.unit),
         text: row.ingredient.optional ? `${row.ingredient.name} (valfritt)` : row.ingredient.name,
       },
     ]),
@@ -740,15 +792,15 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
 
   const stepsCard = (): CardSpec => ({
     kind: 'steps',
-    kicker: 'Gör så här',
+    kicker: say('Gör så här'),
     title: shownTitle,
-    subtitle: formatServings(cookFor),
+    subtitle: formatYield(recipe, cookFor),
     items: [
       ...(working.parts.marinade
         ? [
             { lead: '', text: `${PARTS.marinade.steps}: ${working.parts.marinade.name}`, heading: true },
             ...working.parts.marinade.steps.map((step) => ({ lead: '·', text: step })),
-            { lead: '', text: 'Sedan', heading: true },
+            { lead: '', text: say('Sedan'), heading: true },
           ]
         : []),
       ...steps.map((step, index) => ({ lead: String(index + 1), text: step })),
@@ -782,14 +834,13 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       onUpdated(await saveRecipe({ ...recipe, meta: { ...recipe.meta, verified: !recipe.meta.verified } }))
     })
 
+  /** As it is on the page, saved or not. */
+  const onScreen: Recipe = { ...recipe, ingredients: [...effective], title: shownTitle, marinade: working.parts.marinade, sauce: working.parts.sauce }
+
   const saveChanges = () =>
     run(async () => {
       const saved = await saveRecipe({
-        ...recipe,
-        ingredients: [...effective],
-        title: shownTitle,
-        marinade: working.parts.marinade,
-        sauce: working.parts.sauce,
+        ...onScreen,
         // New numbers invalidate the old eyeball check, and the recipe file is
         // now ahead of its draft — source says so.
         meta: { ...recipe.meta, verified: false, source: 'user-edited' },
@@ -797,9 +848,62 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       onUpdated(saved)
     })
 
+  /** Only the steps' clips: amounts typed in the list and not saved yet stay as they are on the screen. */
+  const saveClips = (changes: ReadonlyMap<number, readonly ClipSpec[]>) =>
+    run(async () => {
+      const saved = await saveRecipe(withClips(recipe, method, changes))
+      setWorking((w) => ({ ...w, source: saved }))
+      setClipStep(null)
+      onUpdated(saved)
+    })
+
+  /** The steps, and with them what is typed in the ingredients: a step may be about one that is not saved yet. */
+  const saveSteps = (next: Recipe) =>
+    run(async () => {
+      const { steps, airfryerSteps, moments, follows } = next
+      const saved = await saveRecipe({
+        ...onScreen,
+        steps,
+        ...(airfryerSteps ? { airfryerSteps } : {}),
+        ...(moments ? { moments } : {}),
+        ...(follows ? { follows } : {}),
+        meta: dirty ? { ...recipe.meta, verified: false, source: 'user-edited' } : recipe.meta,
+      })
+      setStepEdit(null)
+      setJustAdded(null)
+      cookingChanged(saved)
+      onUpdated(saved)
+    })
+
+  const cook = () => void openCooking(onScreen, cookFor, method)
+
   const setRating = (rating: number | null) =>
     run(async () => {
       onUpdated(await saveRecipe({ ...recipe, meta: { ...recipe.meta, rating } }))
+    })
+
+  /** What is typed in the table and not saved yet is on the recipe as it was: it is saved first, or not at all. */
+  const saveKind = ({ count, unit }: { count: number; unit: MakesUnit | null }) =>
+    run(async () => {
+      const saved = await saveRecipe(asBaking({ ...recipe, servings: count }, unit))
+      setCookFor(unit ? count : usualPortions())
+      setKindDraft(null)
+      onUpdated(saved)
+    })
+
+  /** With what is typed in the ingredients, which the chosen vara may be one of. */
+  const saveChoice = (next: Recipe) =>
+    run(async () => {
+      const saved = await saveRecipe({ ...next, meta: dirty ? { ...recipe.meta, verified: false, source: 'user-edited' } : recipe.meta })
+      cookingChanged(saved)
+      onUpdated(saved)
+    })
+
+  const saveBatch = (next: Recipe) =>
+    run(async () => {
+      const saved = await saveRecipe(next)
+      setCookFor(batchOf(saved) * batch)
+      onUpdated(saved)
     })
 
   /** Put the recipe in Arkivet, or take it back. The file stays; only the flag and its date change. */
@@ -816,21 +920,22 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       goToList()
     })
 
-  const breakfast = isBreakfast(recipe)
-
   return (
     <article className="mx-auto max-w-6xl px-6 pb-24">
-      <a
-        href={recipe.meta.archived ? ARCHIVE_HREF : '#'}
-        className="mt-10 inline-block font-sans text-[0.85rem] text-ink-soft hover:text-accent"
-      >
-        {recipe.meta.archived ? '← Arkivet' : '← Alla recept'}
-      </a>
+      {/* The phone has its own way back over every page. */}
+      {!onPhone && (
+        <a
+          href={recipe.meta.archived ? ARCHIVE_HREF : '#'}
+          className="mt-10 inline-block font-sans text-[0.85rem] text-ink-soft hover:text-accent"
+        >
+          {recipe.meta.archived ? say('← Arkivet') : say('← Alla recept')}
+        </a>
+      )}
 
       {recipe.meta.archived && (
         <p className="mt-4 flex flex-wrap items-center gap-3 rounded-[16px] bg-ochre-soft px-4 py-2 font-sans text-[0.85rem] text-ink-soft">
           <span>
-            Arkiverat{recipe.meta.archivedAt ? ` ${recipe.meta.archivedAt}` : ''} — syns inte i receptlistan eller i Veckan.
+            {say('Arkiverat{0} — syns inte i receptlistan eller i Veckan.', recipe.meta.archivedAt ? ` ${recipe.meta.archivedAt}` : '')}
           </span>
           <button
             type="button"
@@ -838,7 +943,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
             disabled={busy}
             className="border-[1.5px] border-rule px-3 py-1 font-sans text-[0.85rem] text-ink transition-colors hover:border-accent disabled:opacity-50"
           >
-            Ta tillbaka
+            {say('Ta tillbaka')}
           </button>
         </p>
       )}
@@ -846,7 +951,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
       <header className="mt-6 grid gap-8 md:grid-cols-[1.15fr_1fr] md:items-end">
         <div>
           <p className="font-sans text-[1rem] text-ink-soft">
-            {recipe.cuisine ?? 'Recept'}
+            {recipe.cuisine ? word(recipe.cuisine) : say('Recept')}
           </p>
           <h1 className="wonk mt-2 font-display text-[clamp(2.2rem,6vw,3.4rem)] leading-[1.02] font-semibold text-balance text-ink">
             {shownTitle}
@@ -857,7 +962,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           {recipe.origin && (
             // An imported recipe names its original — and ReceptAPI's free tier requires it.
             <p className="mt-3 font-sans text-[0.85rem] text-ink-soft">
-              Original:{' '}
+              {say('Original: ')}
               <a
                 href={recipe.origin.url}
                 target="_blank"
@@ -868,14 +973,12 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
               </a>
               {recipe.origin.rating && (
                 <span className="numerals">
-                  {' '}
-                  · {formatAmount(recipe.origin.rating.value)} av 5 ({recipe.origin.rating.count}{' '}
-                  {recipe.origin.rating.count === 1 ? 'röst' : 'röster'})
+                  {say(' · {0} av 5 ({1} {2})', formatAmount(recipe.origin.rating.value), recipe.origin.rating.count, recipe.origin.rating.count === 1 ? say('röst') : say('röster'))}
                 </span>
               )}
               {recipe.origin.via && (
                 <>
-                  {' · via '}
+                  {say(' · via ')}
                   {recipe.origin.viaUrl ? (
                     <a
                       href={recipe.origin.viaUrl}
@@ -893,16 +996,27 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
             </p>
           )}
           <p className="mt-5 font-sans text-[0.85rem] text-ink-faint">
-            {formatServings(recipe.servings)}, {formatMinutes(totalMinutes(recipe))}
+            {[!baked && formatYield(recipe), totalMinutes(recipe) > 0 && formatMinutes(totalMinutes(recipe))].filter(Boolean).join(', ')}
             {recipe.prepMinutes > 0 && recipe.cookMinutes > 0 && (
               <span className="normal-case">
-                {' '}
-                ({recipe.prepMinutes} min förberedelse, {recipe.cookMinutes} min tillagning)
+                {say(' ({0} min förberedelse, {1} min tillagning)', recipe.prepMinutes, recipe.cookMinutes)}
               </span>
             )}
           </p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <button type="button" onClick={cook} className="min-h-12 rounded-[14px] bg-accent px-6 font-sans text-[1.05rem] font-semibold text-paper hover:opacity-90">
+              {say('Laga receptet')}
+            </button>
+            <ChangeButton recipe={recipe} disabled={dirty} className="min-h-12 rounded-[14px] border border-ink-soft px-6 font-sans text-[1.05rem] font-semibold text-ink hover:border-ink disabled:opacity-50" />
+          </div>
         </div>
 
+        {!src && (
+          <button type="button" onClick={() => setPicking(true)} className="flex aspect-[5/4] items-center justify-center rounded-[28px] bg-sunk font-sans text-[1.05rem] font-semibold text-accent underline underline-offset-4 hover:no-underline">
+            {say('Välj bild')}
+          </button>
+        )}
+        {picking && <PhotoPicker recipe={recipe} onChosen={onUpdated} onClose={() => setPicking(false)} />}
         {src && (
           <div className="aspect-[5/4] overflow-hidden rounded-[28px] bg-sunk">
             <img
@@ -914,7 +1028,39 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
         )}
       </header>
 
-      {/* The number, given the space it deserves. */}
+      <ChoiceBox recipe={{ ...onScreen, nutrition }} pantry={pantry} onChange={saveChoice} className="mt-10" />
+
+      {baked && recipe.makes ? (
+        // What is baked is made by the batch; its calories are there, small, and nobody judges them.
+        <section className="mt-10 rounded-[28px] bg-raised px-7 py-6 shadow-[0_0_0_1px_var(--rule)]">
+          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
+            <div>
+              <p className="wonk font-display text-[2.1rem] leading-tight font-semibold text-ink">{say('Ger {0}', formatMakes(cookFor, recipe.makes))}</p>
+              <p className="numerals mt-1 font-sans text-[1rem] text-ink-soft">{say('Ungefär {0} kcal {1}', formatKcal(perServing), perOne(recipe))}</p>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={say('Hur stor sats')}>
+              {BATCHES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={Math.abs(batch - n) < 0.001}
+                  onClick={() => setCookFor(batchOf(recipe) * n)}
+                  className={`min-h-11 rounded-[12px] border px-4 font-sans text-[1rem] ${Math.abs(batch - n) < 0.001 ? 'border-accent bg-accent text-paper' : 'border-ink-soft text-ink hover:border-ink'}`}
+                >
+                  {formatBatches(n)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4"><BatchSize recipe={recipe} onChange={(next) => void saveBatch(next)} /></div>
+          {cookFor !== recipe.servings && <p className="mt-1 font-sans text-[1rem] text-ink-soft">{say('Mängderna nedan är omräknade. Det som står i stegen gäller {0}.', formatMakes(recipe.servings, recipe.makes))}</p>}
+          {!recipe.meta.archived && (
+            <button type="button" onClick={() => setBuying(true)} className="mt-5 min-h-12 rounded-[14px] bg-accent px-5 font-sans text-[1rem] font-semibold text-paper hover:opacity-90">
+              {say('Lägg på inköpslistan')}
+            </button>
+          )}
+        </section>
+      ) : (
       <section className="mt-10 rounded-[28px] bg-raised px-7 py-7 shadow-[0_0_0_1px_var(--rule)]">
         <div className="grid gap-8 sm:grid-cols-[auto_1fr] sm:items-end">
           <div className="flex items-end gap-3">
@@ -926,7 +1072,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
               {formatKcal(perServing)}
             </span>
             <span className="pb-1.5 font-sans text-[0.95rem] leading-snug text-ink-soft">
-              kcal per portion
+              {say('kcal per portion')}
               {!breakfast && (
                 <>
                   <br />
@@ -941,13 +1087,13 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           <div className="sm:justify-self-end sm:text-right">
             <div className="flex items-center gap-3 sm:justify-end">
               <span className="font-sans text-[0.8rem] text-ink-faint">
-                Laga för
+                {say('Laga för')}
               </span>
               <div className="flex items-center overflow-hidden rounded-full border-[1.5px] border-rule">
                 <button
                   type="button"
                   onClick={() => setCookFor((n) => Math.max(1, n - 1))}
-                  aria-label="Färre portioner"
+                  aria-label={say('Färre portioner')}
                   className="rounded-none px-3.5 py-1 font-sans text-lg text-ink-soft hover:bg-accent-soft hover:text-ink"
                 >
                   −
@@ -958,38 +1104,41 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                 <button
                   type="button"
                   onClick={() => setCookFor((n) => Math.min(99, n + 1))}
-                  aria-label="Fler portioner"
+                  aria-label={say('Fler portioner')}
                   className="rounded-none px-3.5 py-1 font-sans text-lg text-ink-soft hover:bg-accent-soft hover:text-ink"
                 >
                   +
                 </button>
               </div>
               <span className="font-sans text-[0.8rem] text-ink-faint">
-                portioner
+                {say('portioner')}
               </span>
             </div>
 
             <p className="numerals mt-3 font-sans text-[0.85rem] text-ink-soft">
-              Totalt {formatKcal(total)} kcal
+              {say('Totalt {0} kcal', formatKcal(total))}
               {scale !== 1 && (
-                <span className="text-ink-faint"> · mängderna nedan är omräknade</span>
+                <span className="text-ink-faint">{say(' · mängderna nedan är omräknade')}</span>
               )}
             </p>
             <p className="mt-1 font-sans text-[0.8rem] text-ink-faint">
-              Kalorier per portion ändras inte när du lagar mer.
+              {say('Kalorier per portion ändras inte när du lagar mer.')}
             </p>
           </div>
         </div>
       </section>
+      )}
+      {buying && <BuyDialog recipe={recipe} count={cookFor} pantry={pantry} shelves={shelves} onClose={() => setBuying(false)} />}
 
-      {/* Veckan leaves out archived and breakfast recipes, so they get no days either. */}
-      {!recipe.meta.archived && !breakfast && <PlanChips recipe={recipe} />}
+      {/* Veckan leaves out archived, breakfast and baking recipes, so they get no days either. */}
+      {!recipe.meta.archived && !breakfast && !baked && <PlanChips recipe={recipe} />}
 
       <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-14 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
           <IngredientTable
             rows={displayRows}
             servings={recipe.servings}
+            per={perOne(recipe)}
             pantry={pantry}
             scale={scale}
             onEdit={editRow}
@@ -998,13 +1147,14 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
             onAdd={addRow}
             shelves={shelves}
             onAddProduct={(shelf, code) => void addProduct(shelf, code)}
+            onCreate={setCreating}
             onReplace={setReplacing}
             onBlend={setBlend}
             onGrams={setWeighing}
             headerAction={
               <CopyImageButton
                 build={ingredientCard}
-                fileStem={() => `${recipe.id}-ingredienser-${cookFor}-portioner`}
+                fileStem={() => `${recipe.id}-ingredienser${baked ? '' : `-${cookFor}-portioner`}`}
               />
             }
             sectionCard={(section) => {
@@ -1015,21 +1165,21 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           {/* "Ingen sås" has no rows, so no heading to hang its card under: it waits here. */}
           {KINDS.filter((kind) => working.parts[kind]?.id === null).map((kind) => (
             <div key={kind} className="mt-4">
-              <h3 className="mb-1.5 font-sans text-[0.8rem] font-semibold text-ochre">{PARTS[kind].section}</h3>
+              <h3 className="mb-1.5 font-sans text-[0.8rem] font-semibold text-ochre">{word(PARTS[kind].section)}</h3>
               {partCard(kind)}
             </div>
           ))}
           {choosing !== null && (
             <ProductPicker
               title={PARTS[choosing].pick}
-              tabNote={() => `Mängderna är räknade för det här receptet; ${PART_TEXT[choosing].note}.`}
+              tabNote={() => say('Mängderna är räknade för det här receptet; {0}.', PART_TEXT[choosing].note)}
               options={partChoices[choosing].map(({ file, rows, kcal }) => ({
                 id: file.id,
                 name: file.name,
                 detail: file.description || undefined,
-                image: file.image ? { src: imageSrc(file.image.file), packshot: false } : null,
+                image: file.image ? imageSrc(file.image.file) : null,
                 kcal,
-                per: 'per portion',
+                per: say('per portion'),
                 tags: [...file.tags, ...file.suits],
                 lines: rows.map(partLine),
               }))}
@@ -1069,7 +1219,7 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           {toppingPicks.length > 0 && (
             <div className="mt-6">
               <h3 className="font-sans text-[0.8rem] font-semibold text-ochre">
-                Tillbehör att välja
+                {say('Tillbehör att välja')}
               </h3>
               <div className="mt-2 flex flex-wrap gap-2">
                 {toppingPicks.map(({ pick, entry, row, perPortion }) => (
@@ -1078,30 +1228,41 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                     type="button"
                     onClick={() => toggleTopping(entry.id)}
                     aria-pressed={row !== undefined}
-                    title={`${formatQuantity(pick.quantity)} ${pick.unit} per portion (sparas med Spara ändringar)`}
+                    title={say('{0} per portion (sparas med Spara ändringar)', amountText(pick.quantity, pick.unit))}
                     className={`flex items-center gap-2 border p-1 pr-2.5 font-sans text-[0.8rem] transition-colors ${
                       row ? 'border-accent bg-accent text-paper' : 'border-rule text-ink hover:border-ink-faint'
                     }`}
                   >
-                    <Thumb image={ingredientImage(entry)} alt={entry.name} className="w-7 shrink-0" />
+                    <Thumb image={goodsPicture(entry)} alt={entry.name} className="w-7 shrink-0" />
                     <span>{entry.name}</span>
                     <span className={`numerals text-[0.8rem] ${row ? 'text-paper/80' : 'text-ink-faint'}`}>
-                      {formatKcal(perPortion.computed.kcal)} kcal
+                      {say('{0} kcal', formatKcal(perPortion.computed.kcal))}
                     </span>
                   </button>
                 ))}
               </div>
             </div>
           )}
+          {creating !== null && (
+            <OwnFoodDialog
+              name={creating}
+              onCancel={() => setCreating(null)}
+              onSaved={(entry) => {
+                setCreating(null)
+                onIngredientSaved(entry)
+                addEntry(entry)
+              }}
+            />
+          )}
           {replacing !== null && sideRow && (
             <ProductPicker
-              title="Välj tillbehör"
+              title={say('Välj tillbehör')}
               tabs={sideRow.tabs}
               initialTab={sideRow.currentTab}
               tabNote={(tab) =>
                 tab === sideRow.currentTab
-                  ? 'Samma mängd som nu — kalorierna följer förpackningen.'
-                  : 'Samma kalorier som nu — mängden räknas om.'
+                  ? say('Samma mängd som nu — kalorierna följer förpackningen.')
+                  : say('Samma kalorier som nu — mängden räknas om.')
               }
               options={sideRow.options}
               selected={sideRow.selected}
@@ -1111,12 +1272,12 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           )}
           {replacing !== null && !sideRow && (
             <ProductPicker
-              title={`Byt produkt: ${tableRows.find((r) => r.key === replacing)?.ingredient.name ?? ''}`}
+              title={say('Byt produkt: {0}', tableRows.find((r) => r.key === replacing)?.ingredient.name ?? '')}
               {...replaceOptions(replacing)}
               tabNote={() =>
                 replaceOptions(replacing).initialTab === undefined
                   ? undefined
-                  : 'Samma mängd kött som nu (bitar räknas om) — kalorierna följer förpackningen.'
+                  : say('Samma mängd kött som nu (bitar räknas om) — kalorierna följer förpackningen.')
               }
               onSelect={(id) => chooseReplacement(replacing, id)}
               onClose={() => setReplacing(null)}
@@ -1143,6 +1304,22 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
           {weighNote && (
             <p className="mt-4 rounded-[14px] bg-accent-soft px-3 py-2 font-sans text-[0.85rem] text-ink-soft">{weighNote}</p>
           )}
+          {justAdded && effective.some((i) => i.name === justAdded) && (
+            <div role="status" className="mt-4 rounded-[16px] bg-accent-soft px-4 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="pt-1 font-sans text-[1rem] leading-snug text-ink">{say('{0} är tillagd. Ska den vara med i stegen?', justAdded)}</p>
+                <button type="button" onClick={() => setJustAdded(null)} aria-label={say('Nej, stäng')} title={say('Nej, stäng')} className="size-9 shrink-0 rounded-full font-sans text-[1.2rem] text-ink-soft hover:bg-sunk hover:text-ink">×</button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setStepEdit({ start: { food: justAdded, as: 'inStep' } })} className="min-h-11 rounded-[12px] border border-accent bg-paper px-4 font-sans text-[0.95rem] font-semibold text-accent hover:opacity-90">
+                  {say('I ett steg som finns')}
+                </button>
+                <button type="button" onClick={() => setStepEdit({ start: { food: justAdded, as: 'ownStep' } })} className="min-h-11 rounded-[12px] border border-accent bg-paper px-4 font-sans text-[0.95rem] font-semibold text-accent hover:opacity-90">
+                  {say('Som ett eget steg')}
+                </button>
+              </div>
+            </div>
+          )}
           {dirty && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
@@ -1151,20 +1328,21 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                 disabled={busy}
                 className="border border-accent bg-accent font-semibold px-3 py-1.5 font-sans text-[0.85rem] text-paper transition-colors hover:opacity-90 disabled:opacity-50"
               >
-                Spara ändringar
+                {say('Spara ändringar')}
               </button>
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   setWorking(freshWorking(recipe))
-                }
+                  setJustAdded(null)
+                }}
                 disabled={busy}
                 className="border border-rule px-3 py-1.5 font-sans text-[0.85rem] text-ink-soft transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
               >
-                Återställ
+                {say('Återställ')}
               </button>
               <span className="font-sans text-[0.85rem] text-ink-faint">
-                Ändringarna är bara på skärmen tills du sparar.
+                {say('Ändringarna är bara på skärmen tills du sparar.')}
               </span>
             </div>
           )}
@@ -1172,13 +1350,29 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
 
         <section>
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-rule pb-2">
-            <h2 className="wonk font-display text-2xl font-semibold text-ink">Gör så här</h2>
+            <h2 className="wonk font-display text-2xl font-semibold text-ink">{say('Gör så här')}</h2>
             <CopyImageButton
               build={stepsCard}
-              fileStem={() => `${recipe.id}-gor-sa-har-${cookFor}-portioner`}
+              fileStem={() => `${recipe.id}-gor-sa-har${baked ? '' : `-${cookFor}-portioner`}`}
             />
           </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={cook} className="min-h-11 rounded-[12px] bg-accent px-5 font-sans text-[0.95rem] font-semibold text-paper hover:opacity-90">{say('Laga receptet')}</button>
+            <button type="button" onClick={() => setStepEdit({ start: null })} className="min-h-11 rounded-[12px] border border-accent px-5 font-sans text-[0.95rem] font-semibold text-accent hover:bg-accent-soft">{say('Ändra stegen')}</button>
+          </div>
           {hasMethods(recipe) && <MethodTabs method={method} onChange={setMethod} />}
+          {smallSteps && <p className="mt-4 font-sans text-[0.9rem] text-ink-soft">{say('Laga-läget visar receptet i små steg med ett klipp till vart och ett.')}</p>}
+          {stepClips && (
+            <ClipsLine
+              states={stepClips}
+              asked={askClips || !!recipe.origin}
+              busy={busy}
+              onAsk={() => setAskClips(true)}
+              onApproveAll={() =>
+                void saveClips(new Map(stepClips.flatMap((s, i) => (s.state === 'suggested' ? [[planned[i]!.from!, s.clips] as const] : []))))
+              }
+            />
+          )}
           {working.parts.marinade && <PartSteps title={PARTS.marinade.steps} part={working.parts.marinade} />}
           <ol className="mt-5 space-y-5">
             {steps.map((step, index) => (
@@ -1186,16 +1380,58 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                 <span className="numerals shrink-0 font-sans text-[0.8rem] font-semibold text-accent">
                   {String(index + 1).padStart(2, '0')}
                 </span>
-                <p className="font-sans text-[0.92rem] leading-relaxed text-ink">{step}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-sans text-[0.92rem] leading-relaxed text-ink">{step}</p>
+                  {planned[index]!.hidden && <p className="mt-1 font-sans text-[0.9rem] text-ink-faint">{say('Visas inte i Laga-läget.')}</p>}
+                  {stepClips && !planned[index]!.hidden && (
+                    <StepClipRow
+                      index={index}
+                      state={stepClips[index]!}
+                      side={clipSide}
+                      busy={busy}
+                      onOpen={() => setClipStep(index)}
+                      onApprove={() => void saveClips(new Map([[planned[index]!.from!, stepClips[index]!.clips]]))}
+                    />
+                  )}
+                </div>
               </li>
             ))}
           </ol>
           {working.parts.sauce && <PartSteps title={PARTS.sauce.steps} part={working.parts.sauce} />}
+          {clipStep !== null && stepClips && planned[clipStep]?.from !== undefined && (
+            <ClipDialog
+              number={clipStep + 1}
+              text={steps[clipStep]!}
+              clips={stepClips[clipStep]!.clips}
+              suggested={stepClips[clipStep]!.state === 'suggested'}
+              before={stepClips.slice(0, clipStep).map((s) => s.clips)}
+              side={clipSide}
+              names={effective.map((i) => i.name)}
+              busy={busy}
+              onSave={(clips) => void saveClips(new Map([[planned[clipStep]!.from!, clips]]))}
+              onClose={() => setClipStep(null)}
+            />
+          )}
+          {stepEdit && (
+            <StepEditor
+              recipe={onScreen}
+              method={method}
+              pantry={pantry}
+              shelves={shelves}
+              side={clipSide}
+              start={stepEdit.start}
+              alsoRows={dirty}
+              busy={busy}
+              error={error}
+              onSave={(next) => void saveSteps(next)}
+              onClose={() => setStepEdit(null)}
+            />
+          )}
 
           {recipe.notes && (
             <div className="mt-8 rounded-[16px] bg-ochre-soft px-4 py-3">
               <h3 className="font-sans text-[0.8rem] font-semibold text-ochre">
-                Att tänka på
+                {say('Att tänka på')}
               </h3>
               <p className="mt-2 font-sans text-[0.85rem] leading-relaxed text-ink-soft">
                 {recipe.notes}
@@ -1209,38 +1445,56 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
         <div className="grid gap-8 md:grid-cols-[1fr_1fr]">
           <div>
             <h2 className="font-sans text-[0.8rem] font-semibold text-ink-faint">
-              Bild
+              {say('Bild')}
             </h2>
             <p className="mt-2 font-sans text-[0.85rem] leading-relaxed text-ink-soft">
-              {recipe.image?.source === 'pexels' ? (
-                <>
-                  Arkivbild från Pexels
-                  {recipe.image.photographer && <> · foto {recipe.image.photographer}</>}. Den
-                  föreställer inte din maträtt.
-                </>
-              ) : recipe.image ? (
-                'Din egen bild.'
-              ) : (
-                'Receptet saknar bild.'
-              )}
+              <PhotoCredit recipe={recipe} />
             </p>
-            <div className="mt-3">
+            <div className="mt-3 space-y-3">
+              <button type="button" onClick={() => setPicking(true)} className="min-h-12 rounded-[14px] border border-ink-soft px-5 font-sans text-[1rem] font-semibold text-ink hover:border-ink">
+                {recipe.image ? say('Byt bild') : say('Välj bild')}
+              </button>
               <PhotoDropzone recipe={recipe} onUpdated={onUpdated} />
             </div>
           </div>
 
           <div>
             <h2 className="font-sans text-[0.8rem] font-semibold text-ink-faint">
-              Receptet
+              {say('Receptet')}
             </h2>
             <p className="mt-2 font-sans text-[0.85rem] leading-relaxed text-ink-soft">
-              Näringsvärdena kommer från Livsmedelsverket och förpackningarnas etiketter, och uträkningen
-              finns sparad per ingrediens. Markera receptet som kontrollerat när du själv gått igenom siffrorna.
+              {say('Kalorierna kommer från {0} och förpackningarna. Tryck på Visa uträkning för att se hur varje rad är räknad. Markera receptet som kontrollerat när du har gått igenom siffrorna.', tablesNamed())}
             </p>
 
             <div className="mt-4">
               <Stars rating={recipe.meta.rating} onChange={setRating} disabled={busy} size="lg" />
             </div>
+
+            {!breakfast && (
+              <div className="mt-4">
+                {kindDraft ? (
+                  <div className="space-y-4 rounded-[18px] bg-raised px-5 py-4 shadow-[0_0_0_1px_var(--rule)]">
+                    <KindSwitch baked={kindDraft.unit !== null} onChange={(b) => setKindDraft(b ? { count: recipe.servings, unit: recipe.makes ?? 'st' } : { count: recipe.makes ? 4 : recipe.servings, unit: null })} />
+                    {(kindDraft.unit !== null || baked) && (
+                      <div>
+                        <p className="mb-2 font-sans text-[1rem] text-ink">{say('Hur många ger hela receptet?')}</p>
+                        <MadeField key={String(kindDraft.unit === null)} count={kindDraft.count} unit={kindDraft.unit ?? 'portioner'} units={kindDraft.unit === null ? ['portioner'] : undefined} onChange={(count, unit) => setKindDraft({ count, unit: kindDraft.unit === null ? null : unit })} />
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" disabled={busy || dirty} onClick={() => void saveKind(kindDraft)} className="min-h-11 rounded-[12px] bg-accent px-5 font-sans text-[1rem] font-semibold text-paper hover:opacity-90 disabled:opacity-50">{say('Spara')}</button>
+                      <button type="button" onClick={() => setKindDraft(null)} className="min-h-11 rounded-[12px] border border-ink-soft px-5 font-sans text-[1rem] text-ink hover:border-ink">{say('Avbryt')}</button>
+                    </div>
+                    {dirty && <p className="font-sans text-[0.95rem] text-ink-soft">{say('Spara eller återställ dina ändringar i ingredienserna först.')}</p>}
+                  </div>
+                ) : (
+                  <p className="font-sans text-[1rem] text-ink">
+                    {baked ? `${BAKNING}, ${inSentence(formatYield(recipe, recipe.servings))}` : MAT}.{' '}
+                    <button type="button" onClick={() => setKindDraft({ count: recipe.servings, unit: recipe.makes ?? null })} className="font-semibold text-accent underline underline-offset-4">{say('Ändra')}</button>
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
@@ -1253,17 +1507,17 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                     : 'border-rule text-ink-soft hover:border-ink hover:text-ink'
                 }`}
               >
-                {recipe.meta.verified ? '✓ Kontrollerad' : 'Markera som kontrollerad'}
+                {recipe.meta.verified ? say('✓ Kontrollerad') : say('Markera som kontrollerad')}
               </button>
 
               <button
                 type="button"
                 onClick={() => setArchived(!recipe.meta.archived)}
                 disabled={busy}
-                title={recipe.meta.archived ? undefined : 'Lägg undan receptet; det finns kvar under Arkivet och kan tas tillbaka'}
+                title={recipe.meta.archived ? undefined : say('Lägg undan receptet; det finns kvar under Arkivet och kan tas tillbaka')}
                 className="border border-rule px-3 py-1.5 font-sans text-[0.85rem] text-ink-soft transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
               >
-                {recipe.meta.archived ? 'Ta tillbaka' : 'Arkivera'}
+                {recipe.meta.archived ? say('Ta tillbaka') : say('Arkivera')}
               </button>
 
               {confirmDelete ? (
@@ -1274,14 +1528,14 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                     disabled={busy}
                     className="border border-accent bg-accent px-3 py-1.5 font-sans text-[0.85rem] text-paper disabled:opacity-50"
                   >
-                    Ta bort på riktigt
+                    {say('Ta bort på riktigt')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
                     className="font-sans text-[0.85rem] text-ink-soft underline underline-offset-4"
                   >
-                    Avbryt
+                    {say('Avbryt')}
                   </button>
                 </span>
               ) : (
@@ -1290,13 +1544,13 @@ export function RecipeDetail({ recipe, pantry, onUpdated, onDeleted, onIngredien
                   onClick={() => setConfirmDelete(true)}
                   className="font-sans text-[0.85rem] text-ink-faint underline decoration-from-font underline-offset-4 hover:text-accent"
                 >
-                  Ta bort receptet
+                  {say('Ta bort receptet')}
                 </button>
               )}
             </div>
 
             <p className="numerals mt-4 font-sans text-[0.8rem] text-ink-faint">
-              Tillagt {recipe.meta.createdAt} · uppdaterat {recipe.meta.updatedAt}
+              {say('Tillagt {0} · uppdaterat {1}', recipe.meta.createdAt, recipe.meta.updatedAt)}
             </p>
 
             {error && <p className="mt-3 font-sans text-[0.85rem] text-over">{error}</p>}

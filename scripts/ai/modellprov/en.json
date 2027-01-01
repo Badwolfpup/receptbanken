@@ -1,0 +1,132 @@
+{
+ "kottfarssas": {
+  "text": "Spaghetti bolognese\nServes 4. Time: 45 minutes\nIngredients:\n- 500g beef mince\n- 1 onion\n- 2 garlic cloves\n- 1 carrot\n- 2 tbsp tomato purée\n- 400g tin chopped tomatoes\n- 1 beef stock cube\n- 200ml water\n- 1 tbsp olive oil\n- 1 tsp dried oregano\n- salt and black pepper\n- 320g spaghetti\n- 50g grated Parmesan, to serve\nMethod:\n1. Finely chop the onion and garlic and grate the carrot. Fry in the oil until the onion is soft.\n2. Add the mince and brown it. Stir in the tomato purée and fry for a minute.\n3. Pour in the tomatoes and water, crumble in the stock cube and add the oregano. Simmer gently for at least 25 minutes. Season to taste.\n4. Cook the spaghetti according to the packet. Serve with the Parmesan.",
+  "rows": [
+   [
+    "Beef mince, 12% fat",
+    "Beef mince, 20% fat",
+    "Lean beef mince, 5% fat"
+   ],
+   [
+    "Chopped tomatoes"
+   ],
+   [
+    "Spaghetti",
+    "Pasta"
+   ],
+   [
+    "Onion"
+   ],
+   [
+    "Parmesan",
+    "Grated Parmesan"
+   ]
+  ],
+  "last": [
+   "Spaghetti",
+   "Pasta"
+  ]
+ },
+ "kyckling-i-ugn": {
+  "text": "Lemon roast chicken with root vegetables\nServes 4. Time: 1 hour\nIngredients:\n- 700g skinless, boneless chicken thighs\n- 700g potatoes\n- 3 carrots\n- 2 parsnips\n- 1 onion\n- 1 lemon\n- 3 garlic cloves\n- 4 tbsp olive oil\n- 1 tbsp honey\n- 2 tsp dried thyme\n- 1½ tsp salt\n- black pepper\nMethod:\n1. Heat the oven to 220C. Cut the vegetables into chunks and put them on a baking tray with half the oil and half the salt.\n2. Mix the rest of the oil with the lemon juice, honey, crushed garlic, thyme, salt and pepper. Turn the chicken in it.\n3. Roast the vegetables for 20 minutes. Put the chicken on top and roast for another 20 minutes, until cooked through.",
+  "rows": [
+   [
+    "Chicken thighs, boneless",
+    "Chicken breast"
+   ],
+   [
+    "Potato"
+   ],
+   [
+    "Carrot"
+   ],
+   [
+    "Parsnip"
+   ],
+   [
+    "Olive oil"
+   ],
+   [
+    "Lemon"
+   ]
+  ]
+ },
+ "flaskfilegryta": {
+  "text": "Creamy pork and mushroom stew\nServes 4. Time: 40 minutes\nIngredients:\n- 600g pork tenderloin\n- 250g mushrooms\n- 1 onion\n- 75g butter\n- 500ml double cream\n- 1 tbsp Dijon mustard\n- 1 tbsp soy sauce\n- 1 beef stock cube\n- 1 tsp dried thyme\n- salt and pepper\n- 320g long-grain rice\nMethod:\n1. Cook the rice according to the packet.\n2. Cut the meat into strips, slice the mushrooms and chop the onion. Brown everything in the butter, in batches.\n3. Pour in the cream and add the mustard, soy sauce, stock cube and thyme. Simmer for 10 minutes. Season and serve with the rice.",
+  "rows": [
+   [
+    "Pork tenderloin"
+   ],
+   [
+    "Mushrooms"
+   ],
+   [
+    "Single cream",
+    "Whipping cream",
+    "Double cream"
+   ],
+   [
+    "Long-grain rice",
+    "Basmati rice",
+    "Jasmine rice"
+   ],
+   [
+    "Onion"
+   ]
+  ],
+  "last": [
+   "Long-grain rice",
+   "Basmati rice",
+   "Jasmine rice"
+  ],
+  "choice": "Double cream"
+ },
+ "tryffelpasta": {
+  "text": "Mushroom pasta with truffle oil\nServes 2. Time: 25 minutes\nIngredients:\n- 180g pasta\n- 250g mushrooms\n- 1 garlic clove\n- 1 tbsp butter\n- 200ml single cream\n- 40g Parmesan\n- 1 tsp truffle oil\n- 2 tbsp chopped parsley\n- salt and black pepper\nMethod:\n1. Cook the pasta.\n2. Slice the mushrooms and fry them in the butter over a high heat until the liquid has gone. Add the crushed garlic.\n3. Pour in the cream and let it reduce for 3 minutes. Stir in the cheese.\n4. Toss in the pasta. Drizzle over the truffle oil and scatter with the parsley.",
+  "rows": [
+   [
+    "Pasta",
+    "Spaghetti"
+   ],
+   [
+    "Mushrooms"
+   ],
+   [
+    "Single cream"
+   ],
+   [
+    "Parmesan",
+    "Grated Parmesan"
+   ]
+  ],
+  "missing": [
+   "truffle oil"
+  ]
+ },
+ "sockerkaka": {
+  "text": "Vanilla sponge cake\n12 slices. Time: 55 minutes\nIngredients:\n- 3 eggs\n- 220g caster sugar\n- 1 tsp vanilla extract\n- 180g plain flour\n- 2 tsp baking powder\n- 75g butter\n- 100ml semi-skimmed milk\n- butter and breadcrumbs for the tin\nMethod:\n1. Heat the oven to 180C. Butter a 1½ litre tin and dust it with breadcrumbs.\n2. Whisk the eggs and sugar until very pale and fluffy. Add the vanilla.\n3. Melt the butter, pour in the milk and bring to the boil. Mix the flour and baking powder.\n4. Fold the flour and then the hot milk into the egg mixture.\n5. Bake low in the oven for 35 to 40 minutes. Test with a skewer.",
+  "rows": [
+   [
+    "Eggs"
+   ],
+   [
+    "Caster sugar",
+    "Granulated sugar"
+   ],
+   [
+    "Plain flour"
+   ],
+   [
+    "Butter",
+    "Unsalted butter"
+   ],
+   [
+    "Semi-skimmed milk",
+    "Whole milk"
+   ],
+   [
+    "Baking powder"
+   ]
+  ]
+ }
+}

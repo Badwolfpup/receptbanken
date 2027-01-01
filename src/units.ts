@@ -30,6 +30,8 @@
  */
 
 import type { Portion } from './schema.ts'
+import { isSwedish, say, shownNumber } from './language.ts'
+import { unitWord } from './amounts.ts'
 
 /** Structurally identical to USDA's own portion shape, so either can be passed in. */
 type UsdaPortion = Portion
@@ -194,11 +196,10 @@ const trim = (n: number): number => Math.round(n * 100) / 100
 const trim3 = (n: number): number => Math.round(n * 1000) / 1000
 
 /**
- * Numbers inside conversion notes are read by a Swedish user in the app, so they
+ * Numbers inside conversion notes are read in the app, so in Swedish they
  * take a decimal comma. "1,2 dl" — not "1.2 dl".
  */
-const svNumber = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 3 })
-const sv = (value: number): string => svNumber.format(value)
+const sv = (value: number): string => shownNumber(value, 3)
 
 // ---------------------------------------------------------------------------
 // USDA portion matching
@@ -282,7 +283,8 @@ export function tableDensity(ingredientName: string): { key: string; density: nu
   const name = ingredientName.toLowerCase()
   const keys = Object.keys(DENSITY_G_PER_ML).sort((a, b) => b.length - a.length)
   for (const key of keys) {
-    if (name.includes(key)) return { key, density: DENSITY_G_PER_ML[key]! }
+    // Elsewhere than in Swedish whole words only: "vin" is in "vinegar" and "ris" in "crisps".
+    if (isSwedish() ? name.includes(key) : new RegExp(`(?<!\\p{L})${key}(?!\\p{L})`, 'u').test(name)) return { key, density: DENSITY_G_PER_ML[key]! }
   }
   return null
 }
@@ -334,6 +336,7 @@ export function resolveGrams(
   overrides: ResolveOverrides = {},
 ): GramResolution {
   const unit = normalizeUnit(rawUnit)
+  const [amount, inOne] = [`${sv(quantity)} ${unitWord(rawUnit, quantity)}`, `1 ${unitWord(rawUnit, 1)}`]
 
   // 1. Mass — no assumptions involved.
   const massFactor = MASS_TO_GRAMS[unit]
@@ -342,8 +345,8 @@ export function resolveGrams(
     return {
       grams,
       note: massFactor === 1
-        ? 'vägd direkt'
-        : `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (${sv(massFactor)} g per ${unit})`,
+        ? say('vägd direkt')
+        : say('{0} = {1} g ({2} g per {3})', amount, sv(grams), sv(massFactor), unit),
     }
   }
 
@@ -351,7 +354,7 @@ export function resolveGrams(
   const typed = typedUnitGrams(rawUnit, overrides)
   if (typed !== undefined) {
     const grams = trim(quantity * typed)
-    return { grams, note: `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (1 ${rawUnit} = ${sv(typed)} g, angivet i appen)` }
+    return { grams, note: say('{0} = {1} g ({2} = {3} g, angivet i appen)', amount, sv(grams), inOne, sv(typed)) }
   }
 
   // 2. Countable pieces — USDA's own table or nothing.
@@ -362,7 +365,7 @@ export function resolveGrams(
       const grams = trim(quantity * perUnit)
       return {
         grams,
-        note: `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (USDA foodPortion "${describePortion(portion)}" = ${sv(portion.gramWeight)} g per ${sv(portion.amount)})`,
+        note: `${amount} = ${sv(grams)} g (USDA foodPortion "${describePortion(portion)}" = ${sv(portion.gramWeight)} g per ${sv(portion.amount)})`,
       }
     }
 
@@ -383,10 +386,10 @@ export function resolveGrams(
     // "liten": those name a size the entry's one weight cannot honour.
     if (overrides.pieceGrams && !SIZED_PIECE_UNITS.has(unit)) {
       const grams = trim(quantity * overrides.pieceGrams)
-      const why = overrides.pieceGramsNote || 'angiven styckvikt'
+      const why = overrides.pieceGramsNote || say('angiven styckvikt')
       return {
         grams,
-        note: `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (${sv(overrides.pieceGrams)} g/${rawUnit} — ${why})`,
+        note: say('{0} = {1} g ({2} g/{3} — {4})', amount, sv(grams), sv(overrides.pieceGrams), unitWord(rawUnit, 1), why),
       }
     }
 
@@ -397,15 +400,13 @@ export function resolveGrams(
         const grams = trim(quantity * perUnit)
         return {
           grams,
-          note: `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (antaget medelstor: USDA foodPortion "${describePortion(medium)}" = ${sv(medium.gramWeight)} g per ${sv(medium.amount)})`,
+          note: say('{0} = {1} g (antaget medelstor: USDA foodPortion "{2}" = {3} g per {4})', amount, sv(grams), describePortion(medium), sv(medium.gramWeight), sv(medium.amount)),
         }
       }
     }
 
     throw new Error(
-      `Kan inte omvandla ${sv(quantity)} ${rawUnit} "${ingredientName}" till gram: ` +
-        `källan saknar en "${unit}"-portion för det här livsmedlet. ` +
-        `Sätt pieceGrams på ingrediensen, välj en annan post, eller ange "grams" explicit i utkastet.`,
+      say('Programmet vet inte vad {0} {1} väger. Välj ett annat mått, eller skriv vikten i gram.', amount, ingredientName),
     )
   }
 
@@ -416,10 +417,10 @@ export function resolveGrams(
     const volume = trim(quantity * metricMl)
 
     if (overrides.density) {
-      const why = overrides.densityNote || 'angiven täthet'
+      const why = overrides.densityNote || say('angiven täthet')
       return {
         grams: trim(volume * overrides.density),
-        note: `${sv(quantity)} ${rawUnit} = ${sv(volume)} ml x ${sv(overrides.density)} g/ml (${why}) = ${sv(trim(volume * overrides.density))} g`,
+        note: say('{0} = {1} ml x {2} g/ml ({3}) = {4} g', amount, sv(volume), sv(overrides.density), why, sv(trim(volume * overrides.density))),
       }
     }
 
@@ -427,7 +428,7 @@ export function resolveGrams(
     if (derived) {
       return {
         grams: trim(volume * derived.density),
-        note: `${sv(quantity)} ${rawUnit} = ${sv(volume)} ml x ${sv(derived.density)} g/ml (täthet härledd ur ${derived.source}) = ${sv(trim(volume * derived.density))} g`,
+        note: say('{0} = {1} ml x {2} g/ml (täthet härledd ur {3}) = {4} g', amount, sv(volume), sv(derived.density), derived.source, sv(trim(volume * derived.density))),
       }
     }
 
@@ -435,14 +436,12 @@ export function resolveGrams(
     if (table) {
       return {
         grams: trim(volume * table.density),
-        note: `${sv(quantity)} ${rawUnit} = ${sv(volume)} ml x ${sv(table.density)} g/ml (täthetstabell: "${table.key}") = ${sv(trim(volume * table.density))} g`,
+        note: say('{0} = {1} ml x {2} g/ml (täthetstabell: "{3}") = {4} g', amount, sv(volume), sv(table.density), table.key, sv(trim(volume * table.density))),
       }
     }
 
     throw new Error(
-      `Kan inte omvandla ${sv(quantity)} ${rawUnit} "${ingredientName}" till gram: ` +
-        `ingen täthet är känd för livsmedlet (ingen volymportion i källan, ingen density på ingrediensen). ` +
-        `Sätt density på ingrediensen, lägg till en täthet i DENSITY_G_PER_ML i src/units.ts, eller ange "grams" explicit i utkastet.`,
+      say('Programmet vet inte vad {0} {1} väger. Välj ett annat mått, eller skriv vikten i gram.', amount, ingredientName),
     )
   }
 
@@ -455,7 +454,7 @@ export function resolveGrams(
       const grams = trim(quantity * perUnit)
       return {
         grams,
-        note: `${sv(quantity)} ${rawUnit} = ${sv(grams)} g (USDA foodPortion "${describePortion(portion)}" = ${sv(portion.gramWeight)} g per ${sv(portion.amount)})`,
+        note: `${amount} = ${sv(grams)} g (USDA foodPortion "${describePortion(portion)}" = ${sv(portion.gramWeight)} g per ${sv(portion.amount)})`,
       }
     }
     const table = tableDensity(ingredientName)
@@ -463,16 +462,13 @@ export function resolveGrams(
       const volume = trim(quantity * usMl)
       return {
         grams: trim(volume * table.density),
-        note: `${sv(quantity)} ${rawUnit} = ${sv(volume)} ml x ${sv(table.density)} g/ml (täthetstabell: "${table.key}") = ${sv(trim(volume * table.density))} g`,
+        note: say('{0} = {1} ml x {2} g/ml (täthetstabell: "{3}") = {4} g', amount, sv(volume), sv(table.density), table.key, sv(trim(volume * table.density))),
       }
     }
   }
 
   // 5. Refuse to guess.
   throw new Error(
-    `Kan inte omvandla ${sv(quantity)} ${rawUnit} "${ingredientName}" till gram: ` +
-      `okänd enhet "${rawUnit}". Använd en viktenhet (g, hg, kg), ett mått ` +
-      `(krm, tsk, msk, dl, l), en styckenhet (st, klyfta, medelstor), ` +
-      `eller ange "grams" explicit i utkastet.`,
+    say('Programmet känner inte till måttet {0}. Välj ett annat, eller skriv vikten i gram.', rawUnit),
   )
 }

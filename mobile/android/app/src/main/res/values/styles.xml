@@ -18,5 +18,15 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+    </style>
+
+    <!-- The word Timer and the time after it, alike (layout/timer_notification.xml). -->
+    <style name="TimerNotificationTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textAppearance">@style/TextAppearance.Compat.Notification.Title</item>
+        <item name="android:textSize">18sp</item>
     </style>
 </resources>

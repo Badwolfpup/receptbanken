@@ -1,57 +1,58 @@
-import { LocalNotifications } from '@capacitor/local-notifications'
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { CookTimer, NativeTimer, TimerAction } from './cooking.ts'
+import { say } from '../src/language.ts'
 
 /**
- * A timer in laga-läget rings and vibrates when it is done, also with the app in the
- * background or the phone locked: Android's own notification at the end time, on a
- * channel of its own with high importance. Android asks once for notifications;
- * exact timing comes from USE_EXACT_ALARM in the manifest, granted without asking.
+ * Laga-läget's timers belong to Android (KitchenTimers.java): the countdown among the
+ * notifications and on the lock screen, the ringing, and the buttons on both, which work with
+ * the app closed. Here is only the page's way to them; what a button did comes back through
+ * `onTimers` (`mergeTimers` in cooking.ts). In a browser there are none: nothing rings.
  */
+const Timers = registerPlugin<{
+  allow(): Promise<{ allowed: boolean }>
+  list(): Promise<{ timers: NativeTimer[] }>
+  start(options: { id: number; what: string; length: number; end: number; vibrate: boolean; words: Readonly<Record<string, string>> }): Promise<void>
+  act(options: { id: number; action: TimerAction }): Promise<void>
+  addListener(event: 'changed', listener: (state: { timers: NativeTimer[] }) => void): Promise<PluginListenerHandle>
+}>('Timers')
 
-/**
- * Made natively (MainActivity.createTimerChannel) with the alarm sound as an alarm, which the
- * plugin's createChannel cannot. The first version's channel, with the plain notification
- * sound, is removed.
- */
-const CHANNEL = 'laga-larm'
-const OLD_CHANNEL = 'laga-timer'
-let ready: Promise<boolean> | null = null
+/** What stands in the notifications and among Android's settings for them; there each is known by the Swedish text. */
+const words = (): Readonly<Record<string, string>> => ({
+  pausad: say('pausad'),
+  'Fortsätt': say('Fortsätt'),
+  Pausa: say('Pausa'),
+  Avbryt: say('Avbryt'),
+  'Timern är klar': say('Timern är klar'),
+  'Stäng av': say('Stäng av'),
+  'Starta om': say('Starta om'),
+  'Timer som räknar ner': say('Timer som räknar ner'),
+  'Visar en pågående timer bland aviseringarna och på låsskärmen': say('Visar en pågående timer bland aviseringarna och på låsskärmen'),
+  'Timer som ringer och vibrerar': say('Timer som ringer och vibrerar'),
+  'Timer som ringer': say('Timer som ringer'),
+  'Larmljud när en timer i ett recept är klar': say('Larmljud när en timer i ett recept är klar'),
+})
 
-/** Ask for notifications (once). False when the user said no. */
-export function allowTimers(): Promise<boolean> {
-  ready ??= (async () => {
-    try {
-      let { display } = await LocalNotifications.checkPermissions()
-      if (display !== 'granted') display = (await LocalNotifications.requestPermissions()).display
-      if (display !== 'granted') return false
-      await LocalNotifications.deleteChannel({ id: OLD_CHANNEL }).catch(() => undefined)
-      return true
-    } catch {
-      return false
-    } finally {
-      // A "no" may be changed in Android's settings; ask the system again next time.
-      setTimeout(() => (ready = null), 0)
-    }
-  })()
-  return ready
-}
-
-/** Ring at `end`. Returns false when notifications are not allowed (the timer still counts on screen). */
-export async function ringAt(id: number, end: number, title: string, body: string): Promise<boolean> {
-  if (!(await allowTimers())) return false
+/** Hand it over to Android. `what` is the dish and the step. Returns what went wrong, in words, or null. */
+export async function startTimer(timer: CookTimer, what: string, stillWanted: () => boolean): Promise<string | null> {
   try {
-    await LocalNotifications.schedule({
-      notifications: [{ id, title, body, channelId: CHANNEL, schedule: { at: new Date(end), allowWhileIdle: true } }],
-    })
-    return true
-  } catch {
-    return false
+    if (!(await Timers.allow()).allowed) return say('Aviseringar är avstängda för Receptbanken, så timern ringer inte. Den räknar bara här på skärmen.')
+    // Taken away while Android asked about notifications.
+    if (!stillWanted()) return null
+    await Timers.start({ id: timer.id, what, length: timer.length, end: timer.end, vibrate: timer.vibrate, words: words() })
+    return null
+  } catch (error) {
+    return say('Timern kunde inte startas på telefonen, så den ringer inte ({0}).', error instanceof Error ? error.message : String(error))
   }
 }
 
-export const cancelRing = (ids: readonly number[]) =>
-  ids.length === 0
-    ? Promise.resolve()
-    : LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) }).catch(() => undefined)
+export const tellTimer = (id: number, action: TimerAction): void => void Timers.act({ id, action }).catch(() => undefined)
 
-/** A notification id: a 32-bit int, unique enough for a handful of timers. */
-export const timerId = (): number => Math.floor(Date.now() / 1000) % 1_000_000_000 + Math.floor(Math.random() * 1000)
+export const stopTimers = (timers: readonly CookTimer[]): void => timers.forEach((t) => tellTimer(t.id, 'stop'))
+
+/** Called with Android's timers now, on every change and each time the app comes back. Returns a stop function. */
+export function onTimers(listener: (timers: NativeTimer[]) => void): () => void {
+  if (!Capacitor.isNativePlatform()) return () => {}
+  const handle = Timers.addListener('changed', (state) => listener(state.timers))
+  void Timers.list().then((state) => listener(state.timers), () => undefined)
+  return () => void handle.then((h) => h.remove())
+}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { renderPages, copyCanvas, canvasToPng, preloadCardFonts, type CardSpec } from '../recipeImage.ts'
+import { onPhone } from '../onPhone.ts'
 import { saveSnapshot } from '../api.ts'
+import { say } from '../language.ts'
 
 type Props = {
   /** Called at click time, so the image reflects what is on screen right now. */
@@ -78,22 +80,24 @@ export function CopyImageButton({ build, fileStem }: Props) {
   }
 
   const pageText = (page: number, of: number) => (of > 1 ? ` ${page}/${of}` : '')
-  const nextText = (page: number, of: number) => (page < of ? ' · klicka för nästa' : '')
+  const nextText = (page: number, of: number) => (page < of ? say(' · klicka för nästa') : '')
 
   const label =
     status.kind === 'error'
-      ? 'Kunde inte kopiera eller spara'
+      ? say('Kunde inte kopiera eller spara')
       : status.kind === 'copied'
-        ? `Bild${pageText(status.page, status.of)} kopierad${nextText(status.page, status.of)}`
+        ? say('Bild{0} kopierad{1}', pageText(status.page, status.of), nextText(status.page, status.of))
         : status.kind === 'saved'
-          ? `Sparad i data/images/${status.file}${nextText(status.page, status.of)}`
-          : 'Bild'
+          ? say('Sparad som bilden {0}{1}', status.file, nextText(status.page, status.of))
+          : say('Bild')
 
+  // Made for sending from the computer to the phone.
+  if (onPhone) return null
   return (
     <button
       type="button"
       onClick={copy}
-      title="Kopiera som bild för mobilen; klistra in i Messenger"
+      title={say('Kopiera som bild, att klistra in i till exempel Messenger')}
       className="font-sans text-[0.8rem] text-ink-soft underline decoration-from-font underline-offset-4 hover:text-accent"
     >
       {label}

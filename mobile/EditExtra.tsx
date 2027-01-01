@@ -3,6 +3,7 @@ import { isFreeText } from '../src/sortiment.ts'
 import { joinAmount, splitAmount } from './amount.ts'
 import { MeasureButtons, NumberField } from './AmountField.tsx'
 import type { Extra } from './extras.ts'
+import { say } from '../src/language.ts'
 
 type Props = {
   extra: Extra
@@ -31,7 +32,7 @@ export function EditExtra({ extra, onSave, onCancel }: Props) {
   const valid = name.trim() !== ''
 
   return (
-    <div className="pt-safe fixed inset-0 z-50 overflow-y-auto bg-ink/50 px-4" onClick={onCancel}>
+    <div className="pt-safe pb-safe fixed inset-0 z-50 overflow-y-auto bg-ink/50 px-4" onClick={onCancel}>
       <form
         role="dialog"
         aria-modal="true"
@@ -47,21 +48,21 @@ export function EditExtra({ extra, onSave, onCancel }: Props) {
         }}
       >
         <h2 id="andra-vara" className="wonk font-display text-[1.4rem] font-semibold leading-tight text-ink">
-          {typed ? 'Ändra vara' : extra.name}
+          {typed ? say('Ändra vara') : extra.name}
         </h2>
         {typed && (
           <label className="mt-4 block font-sans text-[0.85rem] text-ink-soft">
-            Vara
+            {say('Vara')}
             <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className={`${FIELD} text-[1rem]`} />
           </label>
         )}
         <div className="mt-4 font-sans text-[0.85rem] text-ink-soft">
-          Mängd
+          {say('Mängd')}
           {kept && (
             <p className="mt-1 flex items-baseline justify-between gap-3">
               <span className={`text-[1rem] ${joinAmount(number, measure) ? 'line-through' : 'text-ink'}`}>{kept}</span>
               <button type="button" onClick={() => setKept(undefined)} className="py-1 underline underline-offset-4">
-                Ta bort
+                {say('Ta bort')}
               </button>
             </p>
           )}
@@ -69,8 +70,8 @@ export function EditExtra({ extra, onSave, onCancel }: Props) {
             autoFocus
             value={number}
             onChange={setNumber}
-            placeholder={kept ? 'Ny mängd' : 'Antal'}
-            label="Mängd"
+            placeholder={kept ? say('Ny mängd') : say('Antal')}
+            label={say('Mängd')}
             className={`numerals ${FIELD} text-[1.35rem] font-semibold placeholder:font-normal`}
           />
           <div className="mt-2">
@@ -79,10 +80,10 @@ export function EditExtra({ extra, onSave, onCancel }: Props) {
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2">
           <button type="button" onClick={onCancel} className="border border-ink py-3 font-sans text-[0.95rem] text-ink">
-            Avbryt
+            {say('Avbryt')}
           </button>
           <button type="submit" disabled={!valid} className="bg-ink py-3 font-sans text-[0.95rem] text-paper disabled:opacity-40">
-            OK
+            {say('OK')}
           </button>
         </div>
       </form>

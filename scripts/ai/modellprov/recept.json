@@ -1,0 +1,271 @@
+[
+ {
+  "id": "kottfarssas",
+  "tests": "The ordinary case: one pot, a side the program cooks, spices without an exact amount.",
+  "baked": false,
+  "kcal": [
+   600,
+   750
+  ],
+  "text": "Köttfärssås med spaghetti\n4 portioner. Tid: 45 minuter\nIngredienser:\n- 500 g blandfärs\n- 1 gul lök\n- 2 vitlöksklyftor\n- 1 morot\n- 2 msk tomatpuré\n- 400 g krossade tomater\n- 1 köttbuljongtärning\n- 2 dl vatten\n- 1 msk olivolja\n- 1 tsk torkad oregano\n- salt och svartpeppar\n- 320 g spaghetti\n- 50 g riven parmesan till servering\nGör så här:\n1. Hacka löken och vitlöken fint och riv moroten. Fräs i oljan tills löken är mjuk.\n2. Lägg i färsen och bryn den. Rör ner tomatpurén och fräs en minut.\n3. Häll i tomater, vatten, smulad buljong och oregano. Sjud på låg värme i minst 25 minuter. Smaka av.\n4. Koka spaghettin enligt paketet. Servera med parmesan.",
+  "rows": [
+   [
+    [
+     "kottfars"
+    ],
+    90,
+    150
+   ],
+   [
+    [
+     "krossade-tomater"
+    ],
+    70,
+    130
+   ],
+   [
+    [
+     "spaghetti",
+     "pasta"
+    ],
+    55,
+    110
+   ],
+   [
+    [
+     "gul-lok"
+    ],
+    15,
+    70
+   ],
+   [
+    [
+     "parmesan"
+    ],
+    4,
+    20
+   ]
+  ],
+  "last": [
+   "spaghetti",
+   "pasta"
+  ],
+  "missing": [],
+  "airfryer": false
+ },
+ {
+  "id": "kyckling-i-ugn",
+  "tests": "The oven in convection heat, a step list for the air fryer beside it, and a cut of meat that can be exchanged.",
+  "baked": false,
+  "kcal": [
+   600,
+   750
+  ],
+  "text": "Citronkyckling i ugn med rotfrukter\n4 portioner. Tid: 60 minuter\nIngredienser:\n- 700 g kycklinglårfilé\n- 700 g potatis\n- 3 morötter\n- 2 palsternackor\n- 1 gul lök\n- 1 citron\n- 3 vitlöksklyftor\n- 4 msk olivolja\n- 1 msk honung\n- 2 tsk torkad timjan\n- 1 1/2 tsk salt\n- svartpeppar\nGör så här:\n1. Sätt ugnen på 225 grader. Skär rotfrukterna och löken i bitar och lägg dem på en plåt med hälften av oljan och saltet.\n2. Blanda resten av oljan med citronsaft, honung, pressad vitlök, timjan, salt och peppar. Vänd kycklingen i det.\n3. Rosta rotfrukterna i 20 minuter. Lägg på kycklingen och kör 20 minuter till, tills den är genomstekt.",
+  "rows": [
+   [
+    [
+     "kycklinglarfile",
+     "kycklingfile"
+    ],
+    120,
+    230
+   ],
+   [
+    [
+     "potatis"
+    ],
+    100,
+    300
+   ],
+   [
+    [
+     "morot"
+    ],
+    25,
+    90
+   ],
+   [
+    [
+     "palsternacka"
+    ],
+    30,
+    130
+   ],
+   [
+    [
+     "olivolja"
+    ],
+    4,
+    16
+   ],
+   [
+    [
+     "citron"
+    ],
+    5,
+    25
+   ]
+  ],
+  "last": null,
+  "missing": [],
+  "airfryer": true
+ },
+ {
+  "id": "flaskfilegryta",
+  "tests": "Too heavy as written: it must be made lighter without less meat, and the lighter cream must be the user's choice.",
+  "baked": false,
+  "kcal": [
+   600,
+   750
+  ],
+  "text": "Krämig fläskfilégryta\n4 portioner. Tid: 40 minuter\nIngredienser:\n- 600 g fläskfilé\n- 250 g champinjoner\n- 1 gul lök\n- 75 g smör\n- 5 dl vispgrädde\n- 1 msk dijonsenap\n- 1 msk soja\n- 1 köttbuljongtärning\n- 1 tsk torkad timjan\n- salt och peppar\n- 4 dl ris\nGör så här:\n1. Koka riset enligt paketet.\n2. Skär köttet i strimlor, svampen i skivor och hacka löken. Bryn allt i smöret i omgångar.\n3. Häll i grädde, senap, soja, buljong och timjan. Låt puttra i 10 minuter. Smaka av och servera med riset.",
+  "rows": [
+   [
+    [
+     "flaskfile"
+    ],
+    120,
+    180
+   ],
+   [
+    [
+     "champinjoner"
+    ],
+    45,
+    90
+   ],
+   [
+    [
+     "matgradde",
+     "vispgradde"
+    ],
+    30,
+    130
+   ],
+   [
+    [
+     "ris",
+     "jasminris"
+    ],
+    40,
+    95
+   ],
+   [
+    [
+     "gul-lok"
+    ],
+    15,
+    60
+   ]
+  ],
+  "last": [
+   "ris",
+   "jasminris"
+  ],
+  "missing": [],
+  "airfryer": false,
+  "choice": "vispgradde"
+ },
+ {
+  "id": "tryffelpasta",
+  "tests": "Something the bank lacks (tryffelolja): it must be in the recipe all the same, and in the steps, and never be swapped in silence.",
+  "baked": false,
+  "kcal": [
+   600,
+   750
+  ],
+  "text": "Svamppasta med tryffelolja\n2 portioner. Tid: 25 minuter\nIngredienser:\n- 180 g pasta\n- 250 g champinjoner\n- 1 vitlöksklyfta\n- 1 msk smör\n- 2 dl matlagningsgrädde\n- 40 g parmesan\n- 1 tsk tryffelolja\n- 2 msk hackad persilja\n- salt och svartpeppar\nGör så här:\n1. Koka pastan.\n2. Skiva svampen och stek den i smöret på hög värme tills vätskan har kokat bort. Lägg i pressad vitlök.\n3. Häll på grädden och låt koka ihop i 3 minuter. Rör ner osten.\n4. Vänd ner pastan. Ringla över tryffeloljan och strö över persiljan.",
+  "rows": [
+   [
+    [
+     "pasta",
+     "spaghetti"
+    ],
+    70,
+    130
+   ],
+   [
+    [
+     "champinjoner"
+    ],
+    90,
+    170
+   ],
+   [
+    [
+     "matgradde"
+    ],
+    60,
+    130
+   ],
+   [
+    [
+     "parmesan"
+    ],
+    10,
+    35
+   ]
+  ],
+  "last": null,
+  "missing": [
+   "tryffelolja"
+  ],
+  "airfryer": false
+ },
+ {
+  "id": "sockerkaka",
+  "tests": "Baking: the original's amounts are kept and nothing is fitted to the calories.",
+  "baked": true,
+  "kcal": null,
+  "text": "Sockerkaka\n12 bitar. Tid: 55 minuter\nIngredienser:\n- 3 ägg\n- 2 1/2 dl strösocker\n- 1 tsk vaniljextrakt\n- 3 dl vetemjöl\n- 2 tsk bakpulver\n- 75 g smör\n- 1 dl mjölk\n- smör och ströbröd till formen\nGör så här:\n1. Sätt ugnen på 175 grader. Smörj och bröa en form på 1 1/2 liter.\n2. Vispa ägg och socker riktigt vitt och pösigt. Tillsätt vaniljen.\n3. Smält smöret, häll i mjölken och koka upp. Blanda mjöl och bakpulver.\n4. Rör ner mjölet och sedan den varma mjölken i äggsmeten.\n5. Grädda långt ner i ugnen i 35 till 40 minuter. Prova med en sticka.",
+  "total": true,
+  "rows": [
+   [
+    [
+     "agg"
+    ],
+    140,
+    160
+   ],
+   [
+    [
+     "strosocker"
+    ],
+    195,
+    240
+   ],
+   [
+    [
+     "vetemjol"
+    ],
+    150,
+    200
+   ],
+   [
+    [
+     "smor"
+    ],
+    74,
+    105
+   ],
+   [
+    [
+     "standardmjolk"
+    ],
+    95,
+    110
+   ],
+   [
+    [
+     "bakpulver"
+    ],
+    4,
+    10
+   ]
+  ],
+  "last": null,
+  "missing": [],
+  "airfryer": false
+ }
+]

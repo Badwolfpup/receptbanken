@@ -20,11 +20,11 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import './net.ts'
+import { home } from './net.ts'
 import { DATA_DIR } from './paths.ts'
 import { NutrientsSchema, type Nutrients, type FdcDataType } from '../../src/schema.ts'
 
-const API = 'https://dataportal.livsmedelsverket.se/livsmedel/api/v1'
+const API = home('slv', 'https://dataportal.livsmedelsverket.se/livsmedel/api/v1')
 const CACHE_DIR = join(DATA_DIR, '.cache', 'slv')
 /** sprak=1 is Swedish; 2 gives English names, which we never want stored. */
 const LANG = 'sprak=1'

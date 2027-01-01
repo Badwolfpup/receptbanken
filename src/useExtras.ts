@@ -1,11 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { deleteExtra, loadExtras, saveExtra } from './api.ts'
+import { onOutside } from './outside.ts'
 import type { ShoppingExtra } from './schema.ts'
-import type { ExtraItem } from './sortiment.ts'
+import { addAmounts, sameExtra, type ExtraItem } from './sortiment.ts'
 
 /**
- * The shopping list's extra varor in the web app: one copy for Ingredienser,
- * Sortiment and Veckan, so adding in one shows in the others. The PC's file is
+ * The shopping list's extra varor in the program: one copy for Ingredienser,
+ * Varor and Veckan, so adding in one shows in the others. The PC's file is
  * the truth; the phone sends its own changes to it (data/inkopslista.json).
  */
 
@@ -23,11 +24,9 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
-const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+onOutside(() => loaded && void loadExtras().then(set, () => undefined))
 
-/** Same thing, as far as the list goes: the saved ingredient, else the name. */
-export const sameItem = (a: ExtraItem, b: ExtraItem): boolean =>
-  (a.pantryId ?? a.name.toLowerCase()) === (b.pantryId ?? b.name.toLowerCase())
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 export function useExtras() {
   const current = useSyncExternalStore(subscribe, () => extras)
@@ -38,8 +37,12 @@ export function useExtras() {
   }, [])
   return {
     extras: current,
-    add: async (item: ExtraItem, amount?: string) =>
-      set(await saveExtra({ ...item, id: newId(), ...(amount ? { amount } : {}) })),
+    /** One that stands there already keeps its row (the server sees to it), and this amount is added to its own. */
+    add: async (item: ExtraItem, amount?: string) => {
+      const there = extras.find((x) => sameExtra(x, item))
+      const sum = amount ? addAmounts(there?.amount, amount) : there?.amount
+      set(await saveExtra({ ...item, ...there, id: there?.id ?? newId(), ...(sum ? { amount: sum } : {}) }))
+    },
     setAmount: async (extra: ShoppingExtra, amount: string) => {
       const { amount: _, ...rest } = extra
       set(await saveExtra(amount.trim() ? { ...rest, amount: amount.trim() } : rest))

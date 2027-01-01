@@ -1,0 +1,133 @@
+{
+ "kottfarssas": {
+  "text": "Spaghetti Bolognese\n4 Portionen. Zeit: 45 Minuten\nZutaten:\n- 500 g gemischtes Hackfleisch\n- 1 Zwiebel\n- 2 Knoblauchzehen\n- 1 Karotte\n- 2 EL Tomatenmark\n- 1 Dose (400 g) gehackte Tomaten\n- 1 Würfel Rinderbrühe\n- 200 ml Wasser\n- 1 EL Olivenöl\n- 1 TL getrockneter Oregano\n- Salz und schwarzer Pfeffer\n- 320 g Spaghetti\n- 50 g geriebener Parmesan zum Servieren\nZubereitung:\n1. Zwiebel und Knoblauch fein hacken, die Karotte raspeln. Im Öl andünsten, bis die Zwiebel weich ist.\n2. Das Hackfleisch zugeben und anbraten. Das Tomatenmark einrühren und eine Minute mitrösten.\n3. Tomaten und Wasser zugießen, den Brühwürfel hineinbröseln und den Oregano zugeben. Bei schwacher Hitze mindestens 25 Minuten köcheln lassen. Abschmecken.\n4. Die Spaghetti nach Packungsanweisung kochen. Mit dem Parmesan servieren.",
+  "rows": [
+   [
+    "Hackfleisch, gemischt"
+   ],
+   [
+    "Gehackte Tomaten"
+   ],
+   [
+    "Spaghetti",
+    "Nudeln"
+   ],
+   [
+    "Zwiebel"
+   ],
+   [
+    "Parmesan",
+    "Parmesan, gerieben"
+   ]
+  ],
+  "last": [
+   "Spaghetti",
+   "Nudeln"
+  ]
+ },
+ "kyckling-i-ugn": {
+  "text": "Zitronenhähnchen mit Wurzelgemüse aus dem Ofen\n4 Portionen. Zeit: 60 Minuten\nZutaten:\n- 700 g Hähnchenoberschenkel ohne Knochen\n- 700 g Kartoffeln\n- 3 Karotten\n- 2 Pastinaken\n- 1 Zwiebel\n- 1 Zitrone\n- 3 Knoblauchzehen\n- 4 EL Olivenöl\n- 1 EL Honig\n- 2 TL getrockneter Thymian\n- 1 1/2 TL Salz\n- schwarzer Pfeffer\nZubereitung:\n1. Den Ofen auf 220 Grad vorheizen. Das Gemüse in Stücke schneiden und mit der Hälfte von Öl und Salz auf ein Blech geben.\n2. Das restliche Öl mit Zitronensaft, Honig, gepresstem Knoblauch, Thymian, Salz und Pfeffer verrühren. Das Hähnchen darin wenden.\n3. Das Gemüse 20 Minuten rösten. Das Hähnchen darauflegen und weitere 20 Minuten garen, bis es durch ist.",
+  "rows": [
+   [
+    "Hähnchenoberschenkel ohne Knochen",
+    "Hähnchenbrustfilet"
+   ],
+   [
+    "Kartoffeln"
+   ],
+   [
+    "Karotte"
+   ],
+   [
+    "Pastinake"
+   ],
+   [
+    "Olivenöl"
+   ],
+   [
+    "Zitrone"
+   ]
+  ]
+ },
+ "flaskfilegryta": {
+  "text": "Schweinefilet in Pilzrahm\n4 Portionen. Zeit: 40 Minuten\nZutaten:\n- 600 g Schweinefilet\n- 250 g Champignons\n- 1 Zwiebel\n- 75 g Butter\n- 500 ml Schlagsahne\n- 1 EL Dijonsenf\n- 1 EL Sojasoße\n- 1 Würfel Rinderbrühe\n- 1 TL getrockneter Thymian\n- Salz und Pfeffer\n- 320 g Langkornreis\nZubereitung:\n1. Den Reis nach Packungsanweisung kochen.\n2. Das Fleisch in Streifen und die Champignons in Scheiben schneiden, die Zwiebel hacken. Alles portionsweise in der Butter anbraten.\n3. Sahne, Senf, Sojasoße, Brühwürfel und Thymian zugeben. 10 Minuten köcheln lassen. Abschmecken und mit dem Reis servieren.",
+  "rows": [
+   [
+    "Schweinefilet"
+   ],
+   [
+    "Champignons"
+   ],
+   [
+    "Kochsahne",
+    "Schlagsahne"
+   ],
+   [
+    "Langkornreis",
+    "Basmatireis",
+    "Jasminreis",
+    "Parboiled Reis"
+   ],
+   [
+    "Zwiebel"
+   ]
+  ],
+  "last": [
+   "Langkornreis",
+   "Basmatireis",
+   "Jasminreis",
+   "Parboiled Reis"
+  ],
+  "choice": "Schlagsahne"
+ },
+ "tryffelpasta": {
+  "text": "Pilznudeln mit Trüffelöl\n2 Portionen. Zeit: 25 Minuten\nZutaten:\n- 180 g Nudeln\n- 250 g Champignons\n- 1 Knoblauchzehe\n- 1 EL Butter\n- 200 ml Kochsahne\n- 40 g Parmesan\n- 1 TL Trüffelöl\n- 2 EL gehackte Petersilie\n- Salz und schwarzer Pfeffer\nZubereitung:\n1. Die Nudeln kochen.\n2. Die Champignons in Scheiben schneiden und bei starker Hitze in der Butter braten, bis die Flüssigkeit verdampft ist. Den gepressten Knoblauch zugeben.\n3. Die Sahne zugießen und 3 Minuten einkochen lassen. Den Käse unterrühren.\n4. Die Nudeln unterheben. Mit dem Trüffelöl beträufeln und mit der Petersilie bestreuen.",
+  "rows": [
+   [
+    "Nudeln",
+    "Spaghetti",
+    "Penne"
+   ],
+   [
+    "Champignons"
+   ],
+   [
+    "Kochsahne"
+   ],
+   [
+    "Parmesan",
+    "Parmesan, gerieben"
+   ]
+  ],
+  "missing": [
+   "trüffelöl"
+  ]
+ },
+ "sockerkaka": {
+  "text": "Einfacher Rührkuchen\n12 Stück. Zeit: 55 Minuten\nZutaten:\n- 3 Eier\n- 220 g Zucker\n- 1 TL Vanilleextrakt\n- 180 g Weizenmehl (Type 405)\n- 2 TL Backpulver\n- 75 g Butter\n- 100 ml fettarme Milch\n- Butter und Semmelbrösel für die Form\nZubereitung:\n1. Den Ofen auf 180 Grad vorheizen. Eine Form (1,5 Liter) fetten und mit Semmelbröseln ausstreuen.\n2. Eier und Zucker sehr hell und schaumig schlagen. Die Vanille zugeben.\n3. Die Butter schmelzen, die Milch zugießen und aufkochen. Mehl und Backpulver mischen.\n4. Erst das Mehl, dann die heiße Milch unter die Eiermasse rühren.\n5. Im unteren Teil des Ofens 35 bis 40 Minuten backen. Mit einem Holzstäbchen prüfen.",
+  "rows": [
+   [
+    "Eier"
+   ],
+   [
+    "Zucker",
+    "Zucker, fein"
+   ],
+   [
+    "Weizenmehl 405",
+    "Weizenmehl 550"
+   ],
+   [
+    "Butter",
+    "Butter, ungesalzen"
+   ],
+   [
+    "Fettarme Milch",
+    "Vollmilch"
+   ],
+   [
+    "Backpulver"
+   ]
+  ]
+ }
+}

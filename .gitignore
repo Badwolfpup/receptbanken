@@ -9,5 +9,11 @@ data/images/mobilbilder/
 data/images/katalog/
 dist-mobile/
 mobile/apk/
-dist-demo/
-dist-dela/
+dist-desktop/
+testversion/
+kopior/
+data/telefoner.json
+publikversion/
+egenversion/
+provversion/
+data/bildval/

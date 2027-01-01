@@ -15,12 +15,12 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import './net.ts'
+import { home } from './net.ts'
 import { requireEnv } from './env.ts'
 import { IMAGES_DIR } from './paths.ts'
 import type { RecipeImage } from '../../src/schema.ts'
 
-const API = 'https://api.pexels.com/v1'
+const API = home('pexels', 'https://api.pexels.com/v1')
 
 /** large2x is ~1900px, medium ~350px. Recipes get the first, ingredients the second. */
 export type PhotoSize = 'large2x' | 'large' | 'medium' | 'small'
@@ -43,12 +43,14 @@ export type PhotoOptions = {
   size?: PhotoSize
 }
 
-export async function searchPhotos(query: string, perPage = 10): Promise<PexelsCandidate[]> {
+/** `locale`: the language of the words when it is not English ("sv-SE"). */
+export async function searchPhotos(query: string, perPage = 10, locale?: string): Promise<PexelsCandidate[]> {
   const key = requireEnv('PEXELS_API_KEY')
   const params = new URLSearchParams({
     query,
     per_page: String(perPage),
     orientation: 'landscape',
+    ...(locale ? { locale } : {}),
   })
 
   const response = await fetch(`${API}/search?${params}`, { headers: { Authorization: key } })

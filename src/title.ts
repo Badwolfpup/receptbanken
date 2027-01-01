@@ -5,18 +5,21 @@
  * "svampris"; a title that does not name the ingredient is left alone.
  */
 
+import { inSentence, language } from './language.ts'
 import type { PantryIngredient } from './schema.ts'
 
 /**
  * The word a title uses for an ingredient: its `titleName`, else its name when that is one word
  * (or one word before a comma: "Ris, långkornigt" → "ris"). Null when it has none
- * ("Kycklingben Färska Sverige" needs a `titleName`).
+ * ("Kycklingben Färska Sverige" needs a `titleName`). French, Spanish and Italian need several words
+ * for one thing: "pommes de terre", "patatas fritas".
  */
 export function titleNameOf(entry: Pick<PantryIngredient, 'name' | 'titleName'> | undefined): string | null {
   if (!entry) return null
   if (entry.titleName) return entry.titleName
   const head = entry.name.split(/[,(]/)[0]!.trim()
-  return /^\p{L}+$/u.test(head) ? head.toLowerCase() : null
+  const isWord = ['fr', 'es', 'it'].includes(language()) ? /^\p{L}[\p{L} ’-]*$/u : /^\p{L}+$/u
+  return isWord.test(head) ? inSentence(head) : null
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

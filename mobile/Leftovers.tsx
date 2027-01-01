@@ -1,13 +1,13 @@
 import { useState } from 'react'
+import { goodsPicture } from '../src/pictures.ts'
 import type { PantryIngredient } from '../src/schema.ts'
-import { formatAmounts } from '../src/shoppingList.ts'
-import type { ShopLine } from './extras.ts'
+import { amountOf, type ShopLine } from './extras.ts'
+import { inSentence, say } from '../src/language.ts'
 
 type Props = {
   /** The lines still out of the basket when the trip ends. */
   lines: readonly ShopLine[]
   pantry: readonly PantryIngredient[]
-  image: (file: string) => string
   /** Back to Handla, to tick what was only forgotten. */
   onBack: () => void
   /** End the trip; `keep` are the lines to buy another time. */
@@ -21,7 +21,7 @@ type Props = {
  * a tap turns it off, "ta bort". A recipe's line kept becomes an extra vara; an extra kept
  * stays. Each group has a switch for all of it.
  */
-export function Leftovers({ lines, pantry, image, onBack, onDone }: Props) {
+export function Leftovers({ lines, pantry, onBack, onDone }: Props) {
   const [off, setOff] = useState<ReadonlySet<string>>(new Set())
   const fromRecipes = lines.filter((l) => !l.extra)
   const extras = lines.filter((l) => l.extra)
@@ -52,15 +52,14 @@ export function Leftovers({ lines, pantry, image, onBack, onDone }: Props) {
           </h3>
           <Switch
             on={here.every((l) => !off.has(l.key))}
-            label={`Spara alla ${title.toLowerCase()}`}
+            label={say('Spara alla {0}', inSentence(title))}
             onClick={() => toggleAll(here)}
           />
         </div>
         <ul>
           {here.map((line) => {
-            const entry = pantry.find((p) => p.id === (line.extra ? line.pantryId : line.key))
-            const file = entry?.image?.file ?? line.image
-            const amount = line.extra ? line.extraAmount : formatAmounts(line)
+            const picture = goodsPicture(pantry.find((p) => p.id === (line.extra ? line.pantryId : line.key)), line.kind)
+            const amount = amountOf(line)
             const on = !off.has(line.key)
             return (
               <li key={line.key} className="border-b border-rule">
@@ -69,8 +68,8 @@ export function Leftovers({ lines, pantry, image, onBack, onDone }: Props) {
                   onClick={() => toggle(line.key)}
                   className="flex w-full items-center gap-3 py-2 text-left"
                 >
-                  {file ? (
-                    <img src={image(file)} alt="" className={`size-10 shrink-0 bg-white object-contain ${on ? '' : 'opacity-40'}`} />
+                  {picture ? (
+                    <img src={picture} alt="" className={`size-10 shrink-0 object-cover ${on ? '' : 'opacity-40'}`} />
                   ) : (
                     <span className="size-10 shrink-0 bg-rule/40" />
                   )}
@@ -80,10 +79,10 @@ export function Leftovers({ lines, pantry, image, onBack, onDone }: Props) {
                       {line.name}
                     </span>
                     <span className={`block font-sans text-[0.75rem] ${on ? 'text-ink-soft' : 'text-over'}`}>
-                      {on ? 'Sparas till nästa gång' : 'Tas bort'}
+                      {on ? say('Sparas till nästa gång') : say('Tas bort')}
                     </span>
                   </span>
-                  <Switch on={on} label={`Spara ${line.name}`} />
+                  <Switch on={on} label={say('Spara {0}', line.name)} />
                 </button>
               </li>
             )
@@ -104,27 +103,26 @@ export function Leftovers({ lines, pantry, image, onBack, onDone }: Props) {
       >
         <div className="border-b border-ink px-4 pt-4 pb-3">
           <h2 id="inte-i-korgen" className="wonk font-display text-[1.4rem] font-semibold leading-tight text-ink">
-            {lines.length === 1 ? 'En vara är inte avbockad' : `${lines.length} varor är inte avbockade`}
+            {lines.length === 1 ? say('En vara är inte avbockad') : say('{0} varor är inte avbockade', lines.length)}
           </h2>
           <p className="mt-1 font-sans text-[0.9rem] leading-snug text-ink-soft">
-            Är du säker på att du är klar? Det som inte är avbockat sparas till nästa gång. Tryck på en vara för att
-            ta bort den i stället.
+            {say('Är du säker på att du är klar? Det som inte är avbockat sparas till nästa gång. Tryck på en vara för att ta bort den i stället.')}
           </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
-          {group('Från recepten', fromRecipes)}
-          {group('Extra varor', extras)}
+          {group(say('Från recepten'), fromRecipes)}
+          {group(say('Extra varor'), extras)}
         </div>
         <div className="border-t border-ink px-4 pt-2 pb-3">
           <p className="numerals mb-2 text-center font-sans text-[0.85rem] text-ink-soft">
-            {[kept.length > 0 && `${kept.length} sparas`, dropped > 0 && `${dropped} tas bort`].filter(Boolean).join(', ')}
+            {[kept.length > 0 && say('{0} sparas', kept.length), dropped > 0 && say('{0} tas bort', dropped)].filter(Boolean).join(', ')}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={onBack} className="border border-ink py-3 font-sans text-[0.95rem] text-ink">
-              Tillbaka
+              {say('Tillbaka')}
             </button>
             <button type="button" onClick={() => onDone(kept)} className="bg-ink py-3 font-sans text-[0.95rem] text-paper">
-              Klar
+              {say('Klar')}
             </button>
           </div>
         </div>

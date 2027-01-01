@@ -3,14 +3,15 @@
  *
  * Promotion is what the product picker calls when someone chooses a product
  * that is not saved yet. It needs no network: the shelf already holds the
- * label and the packshot, fetched by `scripts/katalog.ts bygg`.
+ * label, fetched by `scripts/katalog.ts bygg`.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { say, shownNumber, word } from '../../src/language.ts'
+import { sourceOf, isProduct } from '../../src/servingBase.ts'
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { AISLES_PATH, FRUKOST_PATH, IMAGES_DIR, KATALOG_DIR } from './paths.ts'
-import { INGREDIENT_IMAGE_SUBDIR, findBySource, pantryPath, savePantryEntry, slugifySwedish } from './pantry.ts'
-import { numericId, productUrl } from './willys.ts'
+import { AISLES_PATH, FRUKOST_PATH, KATALOG_DIR } from './paths.ts'
+import { findBySource, loadPantry, pantryPath, savePantryEntry, slugifySwedish } from './pantry.ts'
 import { shelfIngredient } from '../../src/katalog.ts'
 import { overridesFor, resolveGrams } from '../../src/units.ts'
 import {
@@ -40,14 +41,11 @@ export function loadShelves(): CatalogShelf[] {
     .map((f) => loadShelf(f.replace(/\.json$/, '')))
 }
 
-/** A slug not taken by another ingredient: the name, then name + brand, then a number. */
-function freeSlug(name: string, brand: string | undefined): string {
-  const candidates = [slugifySwedish(name), slugifySwedish(`${name} ${brand ?? ''}`)]
-  for (const c of candidates) if (c && !existsSync(pantryPath(c))) return c
-  for (let n = 2; ; n++) {
-    const c = `${candidates[1]}-${n}`
-    if (!existsSync(pantryPath(c))) return c
-  }
+/** A slug not taken by another ingredient: the name, then with a number. */
+function freeSlug(name: string): string {
+  const slug = slugifySwedish(name)
+  if (!existsSync(pantryPath(slug))) return slug
+  for (let n = 2; ; n++) if (!existsSync(pantryPath(`${slug}-${n}`))) return `${slug}-${n}`
 }
 
 /**
@@ -60,11 +58,13 @@ export function promoteFromShelf(
   options: { pieceGrams?: number } = {},
 ): { entry: PantryIngredient; created: boolean } {
   const shelf = loadShelf(shelfId)
-  const id = numericId(code)
-  const product = shelf.products.find((p) => numericId(p.code) === id)
-  if (!product) throw new Error(`${code} finns inte på hyllan "${shelf.name}".`)
+  // An ingredient already, named by its id: all there is in the user's own bank.
+  const saved = existsSync(pantryPath(code)) ? loadPantry().find((p) => p.id === code) : undefined
+  const source = saved ?? sourceOf(code)
+  const product = shelf.products.find((p) => isProduct(p.code, source))
+  if (!product && !saved) throw new Error(say('Varan {0} finns inte på hyllan {1}.', code, shelf.name))
 
-  const existing = findBySource('Willys', id)
+  const existing = saved ?? findBySource(source.fdcDataType, source.fdcId!)
   if (existing) {
     // Saved before without a piece weight (from a recipe, say): a weight the
     // user has just typed in is new information, so record it.
@@ -73,26 +73,17 @@ export function promoteFromShelf(
         ...existing,
         units: existing.units.includes('st') ? existing.units : ['st', ...existing.units],
         pieceGrams: options.pieceGrams,
-        pieceGramsNote: `${String(options.pieceGrams).replace('.', ',')} g per styck, angivet i appen när produkten valdes.`,
+        pieceGramsNote: say('{0} g per styck, angivet i appen när produkten valdes.', shownNumber(options.pieceGrams)),
       })
       return { entry, created: false }
     }
     return { entry: existing, created: false }
   }
 
-  const draft = shelfIngredient(shelf, product, today(), options.pieceGrams)
-  const slug = freeSlug(draft.name, product.brand)
+  const draft = shelfIngredient(shelf, product!, today(), options.pieceGrams)
+  const slug = freeSlug(draft.name)
 
-  let image: PantryIngredient['image'] = null
-  if (product.image && existsSync(join(IMAGES_DIR, product.image))) {
-    // Copied: data/images/katalog/ is gitignored, a saved ingredient's photo is not.
-    const file = `${INGREDIENT_IMAGE_SUBDIR}/${slug}.jpg`
-    mkdirSync(join(IMAGES_DIR, INGREDIENT_IMAGE_SUBDIR), { recursive: true })
-    copyFileSync(join(IMAGES_DIR, product.image), join(IMAGES_DIR, file))
-    image = { file, source: 'willys', alt: draft.name, photographer: null, photographerUrl: null, sourceUrl: productUrl(id) }
-  }
-
-  const entry = savePantryEntry({ ...draft, id: slug, image })
+  const entry = savePantryEntry({ ...draft, id: slug })
   keepShelfAisle(shelfId, entry)
   return { entry, created: true }
 }
@@ -102,7 +93,7 @@ export function promoteFromShelf(
  * category that places them elsewhere (grönsaker → Frukt och grönt): the new ingredient gets
  * the shelf's aisle in data/gangar.json `byIngredient`, as CLAUDE.md asks for a new ingredient.
  */
-function keepShelfAisle(shelfId: string, entry: PantryIngredient): void {
+export function keepShelfAisle(shelfId: string, entry: PantryIngredient): void {
   if (!existsSync(AISLES_PATH)) return
   const aisles = AislesSchema.parse(JSON.parse(readFileSync(AISLES_PATH, 'utf8')))
   const aisle = aisles.byShelf[shelfId]
@@ -174,7 +165,7 @@ export function formatFrukost(config: BreakfastConfig): string {
 /** The slot's link to a shelf; throws if the shelf is not offered there. Check before saving anything. */
 export function slotLink(slot: Slot, shelfId: string): ShelfLink {
   const link = slotLists(readFrukost(), slot).links.find((l) => l.shelf === shelfId)
-  if (!link) throw new Error(`Hyllan "${shelfId}" är inte kopplad till ${slot} i frukost.json.`)
+  if (!link) throw new Error(say('Hyllan {0} är inte kopplad till {1} i frukost.json.', shelfId, slot))
   return link
 }
 
@@ -188,7 +179,7 @@ export function addToSlot(slot: Slot, shelfId: string, entry: PantryIngredient):
   try {
     resolveGrams(link.quantity, link.unit, entry.name, entry.portions, overridesFor(entry))
   } catch {
-    throw new Error(`${entry.name} går inte att räkna i ${link.unit} — ange en styckvikt när du väljer den.`)
+    throw new Error(say('{0} går inte att räkna i {1}. Ange en styckvikt när du väljer den.', entry.name, word(link.unit)))
   }
   items.push({ pantryId: entry.id, quantity: link.quantity, unit: link.unit, note: link.note })
   const valid = BreakfastConfigSchema.parse(config)
@@ -208,11 +199,11 @@ export function saveFrukost(input: unknown, pantry: readonly PantryIngredient[])
   const byId = new Map(pantry.map((p) => [p.id, p]))
   for (const item of allFrukostLists(config).flat()) {
     const entry = byId.get(item.pantryId)
-    if (!entry) throw new Error(`"${item.pantryId}" finns inte bland ingredienserna.`)
+    if (!entry) throw new Error(say('"{0}" finns inte bland ingredienserna.', item.pantryId))
     try {
       resolveGrams(item.quantity, item.unit, entry.name, entry.portions, overridesFor(entry))
     } catch {
-      throw new Error(`${entry.name} går inte att räkna i ${item.unit}.`)
+      throw new Error(say('{0} går inte att räkna i {1}.', entry.name, word(item.unit)))
     }
   }
   const temp = `${FRUKOST_PATH}.tmp`

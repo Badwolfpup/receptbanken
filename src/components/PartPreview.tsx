@@ -3,6 +3,7 @@ import { imageSrc } from '../api.ts'
 import type { PartFile } from '../parts.ts'
 import { formatAmount, formatKcal } from '../format.ts'
 import { PartSteps } from './PartSteps.tsx'
+import { say } from '../language.ts'
 
 type Props = {
   part: PartFile
@@ -52,14 +53,14 @@ export function PartPreview({ part, inTitle, stepsTitle, lines, kcal, chosen, on
       >
         <header className="flex items-center justify-between gap-4 border-b border-rule px-4 py-3 sm:px-6">
           <button type="button" onClick={onBack} className="font-sans text-[0.85rem] text-ink-soft hover:text-accent">
-            ← Tillbaka
+            {say('← Tillbaka')}
           </button>
           <button
             type="button"
             onClick={chosen ? onBack : onChoose}
             className="border border-accent bg-accent px-3 py-1.5 font-sans text-[0.85rem] font-semibold text-paper transition-colors hover:opacity-90"
           >
-            {chosen ? 'Redan vald' : 'Välj den här'}
+            {chosen ? say('Redan vald') : say('Välj den här')}
           </button>
         </header>
 
@@ -73,15 +74,14 @@ export function PartPreview({ part, inTitle, stepsTitle, lines, kcal, chosen, on
                 <p className="mt-3 font-sans text-[0.88rem] leading-relaxed text-ink-soft">{part.description}</p>
               )}
               <p className="numerals mt-3 font-sans text-[0.8rem] text-ink-soft">
-                <span className="text-[1.3rem] font-semibold text-accent">{formatKcal(kcal)}</span> kcal per portion
+                <span className="text-[1.3rem] font-semibold text-accent">{formatKcal(kcal)}</span>{say(' kcal per portion')}
                 {part.origin && (
                   <span className="text-ink-faint">
-                    {' '}
-                    · efter{' '}
+                    {say(' · efter ')}
                     <a href={part.origin.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-accent">
                       {part.origin.name}
                     </a>
-                    {part.origin.rating && `, ${formatAmount(part.origin.rating.value)} av 5`}
+                    {part.origin.rating && say(', {0} av 5', formatAmount(part.origin.rating.value))}
                   </span>
                 )}
               </p>

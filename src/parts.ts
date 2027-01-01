@@ -11,6 +11,7 @@
 import { roundForUnit } from './breakfast.ts'
 import { scaleToGrams, type Ingredient, type Marinade, type PantryIngredient, type Recipe, type Sauce } from './schema.ts'
 import { overridesFor, resolveGrams } from './units.ts'
+import { say } from './language.ts'
 
 export type PartKind = 'marinade' | 'sauce'
 export type PartFile = Marinade | Sauce
@@ -22,12 +23,12 @@ export const SAUCE_SECTION = 'Sås'
 
 /** What each kind is called where it shows. */
 export const PARTS = {
-  marinade: { section: MARINADE_SECTION, steps: 'Marinaden', pick: 'Välj marinad', dir: 'marinader' },
-  sauce: { section: SAUCE_SECTION, steps: 'Såsen', pick: 'Välj sås', dir: 'saser' },
+  marinade: { section: MARINADE_SECTION, steps: say('Marinaden'), pick: say('Välj marinad'), dir: 'marinader' },
+  sauce: { section: SAUCE_SECTION, steps: say('Såsen'), pick: say('Välj sås'), dir: 'saser' },
 } as const satisfies Record<PartKind, { section: string; steps: string; pick: string; dir: string }>
 
 /** "Ingen sås": the slot kept, nothing in it. A marinade has no such choice — "Bara salt och peppar" is one. */
-export const noSauce = (forPortions: number): SauceCopy => ({ id: null, name: 'Ingen sås', forPortions, steps: [] })
+export const noSauce = (forPortions: number): SauceCopy => ({ id: null, name: say('Ingen sås'), forPortions, steps: [] })
 
 /** What the recipe's copy is scaled to: grams of meat for a marinade, portions for a sauce. */
 export const copyAmount = (kind: PartKind, copy: MarinadeCopy | SauceCopy): number =>
@@ -77,7 +78,7 @@ export function partRows(
 ): Ingredient[] {
   return partAmounts(kind, file, amount).map((row) => {
     const entry = pantry.find((p) => p.id === row.pantryId)
-    if (!entry) throw new Error(`${file.name}: ${row.pantryId} finns inte bland ingredienserna.`)
+    if (!entry) throw new Error(say('{0}: {1} finns inte bland ingredienserna.', file.name, row.pantryId))
     return { ...pricedRow(entry, row.quantity, row.unit), section: PARTS[kind].section }
   })
 }

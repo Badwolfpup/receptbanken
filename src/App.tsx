@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { currentTheme, setTheme, type Theme } from './theme.ts'
+import { useEffect, useMemo, useState } from 'react'
 import { loadRecipes, loadIngredients, loadWeight, type WeightData } from './api.ts'
-import { dailyTargetKcal } from './schema.ts'
+import { clipsOn } from './clipsOn.ts'
+import { dailyTargetKcal, hasClips } from './schema.ts'
 import type { Ingredient, Recipe, PantryIngredient, WeightLog } from './schema.ts'
 import { formatKcal, formatRecipeCount } from './format.ts'
 import {
@@ -15,115 +15,63 @@ import {
 import { RecipeCard } from './components/RecipeCard.tsx'
 import { FilterBar } from './components/FilterBar.tsx'
 import { RecipeDetail } from './components/RecipeDetail.tsx'
-import { IngredientGrid } from './components/IngredientGrid.tsx'
+import { GoodsView } from './components/GoodsView.tsx'
 import { Calculator } from './components/Calculator.tsx'
 import { WeightView } from './components/WeightView.tsx'
 import { PlanView } from './components/PlanView.tsx'
 import { BreakfastView } from './components/BreakfastView.tsx'
+import { SettingsView } from './components/SettingsView.tsx'
+import { ImportView } from './components/ImportView.tsx'
+import { AiBar, AiView } from './components/AiView.tsx'
+import { KeyGuide, NoAi } from './components/ConnectAi.tsx'
+import { EmptyBox, EMPTY_BUTTON } from './components/EmptyBox.tsx'
 import { FindView } from './components/FindView.tsx'
-import { isBreakfast } from './breakfast.ts'
-import { SortimentView } from './components/SortimentView.tsx'
+import { WriteView } from './components/WriteView.tsx'
+import { aiOn, onBreakfastPage } from './aiOn.ts'
+import { isBaking } from './baking.ts'
+import { BAKNING, MAT } from './components/BakingFields.tsx'
 import { TonightPanel } from './components/TonightPanel.tsx'
-import { useRoute, INGREDIENTS_HREF, SORTIMENT_HREF, CALCULATOR_HREF, WEIGHT_HREF, PLAN_HREF, BREAKFAST_HREF, FIND_HREF, ARCHIVE_HREF, type Route } from './routing.ts'
+import { Shell } from './components/Shell.tsx'
+import { FirstRun } from './components/FirstRun.tsx'
+import { ProfileForm } from './components/ProfileForm.tsx'
+import { AskHost } from './components/AskHost.tsx'
+import { ChangeHost } from './components/ChangeRecipe.tsx'
+import { CookHost } from './components/CookHost.tsx'
+import { isFirstTime, loadSettings } from './settings.ts'
+import { onOutside } from './outside.ts'
+import { useRoute, FIND_HREF, WEIGHT_HREF, ARCHIVE_HREF, type Route } from './routing.ts'
+import { locale, say, shownNumber } from './language.ts'
+import { tablesNamed } from './shops.ts'
+import { Working } from './components/Working.tsx'
 
-type NavItem = { href: string; label: string; match: Route['name'] }
-
-/** Three groups: what to eat, what to buy, and the tools. */
-const NAV: NavItem[][] = [
-  [
-    { href: '#', label: 'Recept', match: 'list' },
-    { href: PLAN_HREF, label: 'Veckan', match: 'plan' },
-    { href: BREAKFAST_HREF, label: 'Frukost', match: 'breakfast' },
-  ],
-  [
-    { href: SORTIMENT_HREF, label: 'Sortiment', match: 'sortiment' },
-    { href: INGREDIENTS_HREF, label: 'Ingredienser', match: 'ingredients' },
-    { href: FIND_HREF, label: 'Hitta recept', match: 'find' },
-  ],
-  [
-    { href: CALCULATOR_HREF, label: 'Kalkylator', match: 'calculator' },
-    { href: WEIGHT_HREF, label: 'Vikt', match: 'weight' },
-  ],
-]
-
-/**
- * The nav stays at the top while the page scrolls. Its height is published as --nav-h,
- * so the recipe list's sticky filter bar can sit just under it however the nav wraps.
- */
-export function Nav({ current }: { current: Route['name'] }) {
-  const ref = useRef<HTMLElement>(null)
-  const [theme, setThemeState] = useState<Theme>(currentTheme)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    // Only sticky on a wide screen, where it is one row; on a narrow one it would cover a third of it.
-    const publish = () =>
-      document.documentElement.style.setProperty(
-        '--nav-h',
-        getComputedStyle(el).position === 'sticky' ? `${el.offsetHeight}px` : '0px',
-      )
-    publish()
-    const observer = new ResizeObserver(publish)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
-  const toggleTheme = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
-    setThemeState(next)
+/** Every view in the same frame, with the app's own question box over it. */
+export function App() {
+  const route = useRoute()
+  // Read before anything is drawn: the calories are judged by them, and a new bank begins with its own page.
+  const [ready, setReady] = useState(false)
+  useEffect(() => void loadSettings().then(() => setReady(true)), [])
+  if (!ready) return <Shell current={null}>{null}</Shell>
+  if (isFirstTime()) {
+    return (
+      <Shell current={null}>
+        <FirstRun />
+        <AskHost />
+      </Shell>
+    )
   }
-
   return (
-    <header ref={ref} className="z-30 border-b border-rule bg-paper/92 backdrop-blur-md lg:sticky lg:top-0">
-      <nav aria-label="Huvudmeny" className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3.5">
-        <a href="#" className="wonk mr-1 flex items-center gap-2.5 font-display text-[1.3rem] font-bold text-ink">
-          <span aria-hidden="true" className="bowl inline-block h-[15px] w-[26px] bg-salvia" />
-          Receptbanken
-        </a>
-        {NAV.map((group, i) => (
-          <div key={i} className={`flex flex-wrap gap-0.5 ${i === NAV.length - 1 ? 'lg:ml-auto' : ''}`}>
-            {group.map(({ href, label, match }) => {
-              const active = current === match || (match === 'list' && (current === 'recipe' || current === 'archive'))
-              return (
-                <a
-                  key={href}
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`rounded-full px-3 py-2 font-sans text-[0.93rem] transition-colors ${
-                    active ? 'bg-accent-soft font-semibold text-ink' : 'text-ink-soft hover:bg-sunk hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </a>
-              )
-            })}
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Byt till ljust läge' : 'Byt till mörkt läge'}
-          title={theme === 'dark' ? 'Ljust läge' : 'Mörkt läge'}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sunk hover:text-ink"
-        >
-          {theme === 'dark' ? (
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4.2" />
-              <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-            </svg>
-          )}
-        </button>
-      </nav>
-    </header>
+    <Shell current={route.name === 'import' || route.name === 'write' || route.name === 'ai' ? 'find' : route.name === 'connect' ? 'settings' : route.name}>
+      <View route={route} />
+      <CookHost />
+      {route.name !== 'ai' && <AiBar />}
+      <ChangeHost />
+      <AskHost />
+    </Shell>
   )
 }
 
-export function App() {
+/** One page of the program, without its frame: the phone app shows them too (mobile/App.tsx). */
+export function View({ route }: { route: Route }) {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [ingredients, setIngredients] = useState<PantryIngredient[]>([])
   const [invalid, setInvalid] = useState<{ file: string; error: string }[]>([])
@@ -131,7 +79,6 @@ export function App() {
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [weight, setWeight] = useState<WeightData | null>(null)
-  const route = useRoute()
 
   useEffect(() => {
     Promise.all([loadRecipes(), loadIngredients(), loadWeight()])
@@ -147,142 +94,185 @@ export function App() {
 
   const latestWeighIn = weight?.log.entries[weight.log.entries.length - 1] ?? null
   const dailyTarget =
-    weight && latestWeighIn
+    weight?.profile && latestWeighIn
       ? dailyTargetKcal(weight.profile, latestWeighIn.kg, latestWeighIn.date)
       : null
 
+  const [editProfile, setEditProfile] = useState(false)
   const setWeightLog = (log: WeightLog) =>
     setWeight((prev) => (prev ? { ...prev, log } : prev))
 
   // Breakfasts live in their own tab; the main list, its tag chips and the
   // dinner plan are for meals.
-  const meals = useMemo(() => recipes.filter((r) => !isBreakfast(r)), [recipes])
-  const breakfasts = useMemo(() => recipes.filter((r) => isBreakfast(r) && !r.meta.archived), [recipes])
+  const meals = useMemo(() => recipes.filter((r) => !onBreakfastPage(r)), [recipes])
+  const breakfasts = useMemo(() => recipes.filter((r) => onBreakfastPage(r) && !r.meta.archived), [recipes])
   // Archived recipes are the same list with the same filters, just on their own page.
   const archived = useMemo(() => meals.filter((r) => r.meta.archived), [meals])
   const inArchive = route.name === 'archive'
-  const listed = useMemo(
-    () => (inArchive ? archived : meals.filter((r) => !r.meta.archived)),
-    [inArchive, archived, meals],
-  )
+  // Mat and Bakning och dessert are a list each (2026-12-29, the user); in the archive they lie together.
+  const [baking, setBaking] = useState(false)
+  const showKind = (next: boolean) => {
+    setBaking(next)
+    setFilters({ ...EMPTY_FILTERS, query: filters.query, ...(next ? { sort: 'title' as const } : {}) })
+  }
+  const kinds = useMemo(() => {
+    const current = meals.filter((r) => !r.meta.archived)
+    return { mat: current.filter((r) => !isBaking(r)), bakning: current.filter(isBaking) }
+  }, [meals])
+  const listed = inArchive ? archived : baking ? kinds.bakning : kinds.mat
   const isList = route.name === 'list' || inArchive
 
   const tags = useMemo(() => collectTags(listed), [listed])
   const ceiling = useMemo(() => kcalCeiling(listed), [listed])
-  const range = useMemo(() => kcalRange(listed), [listed])
+  const range = useMemo(() => kcalRange(listed.filter((r) => !isBaking(r))), [listed])
   // A search finds a row by its saved ingredient's other names too: "köttfärs" finds Blandfärs 50/50.
   const aliasesOf = useMemo(() => {
     const byId = new Map(ingredients.map((p) => [`${p.fdcDataType}:${p.fdcId}`, p.aliases]))
     return (i: Ingredient) => byId.get(`${i.fdcDataType}:${i.fdcId}`) ?? []
   }, [ingredients])
   const visible = useMemo(() => applyFilters(listed, filters, aliasesOf), [listed, filters, aliasesOf])
+  /** Searched for in one list and found in the other. */
+  const elsewhere =
+    route.name === 'list' && visible.length === 0 && filters.query.trim()
+      ? applyFilters(baking ? kinds.mat : kinds.bakning, { ...EMPTY_FILTERS, query: filters.query }, aliasesOf).length
+      : 0
+  // Back from a cake's own page is to the cakes.
+  const opened = route.name === 'recipe' ? recipes.find((r) => r.id === route.id) : undefined
+  if (opened && !opened.meta.archived && !onBreakfastPage(opened) && isBaking(opened) !== baking) {
+    setBaking(!baking)
+    setFilters({ ...EMPTY_FILTERS, ...(baking ? {} : { sort: 'title' as const }) })
+  }
 
   const upsert = (updated: Recipe) =>
     setRecipes((all) => all.map((r) => (r.id === updated.id ? updated : r)))
   const drop = (id: string) => setRecipes((all) => all.filter((r) => r.id !== id))
   /** A product was replaced in every recipe on disk: take both lists afresh. */
   const reloadAll = async () => {
-    const [recipeResult, pantry] = await Promise.all([loadRecipes(), loadIngredients()])
-    setRecipes(recipeResult.recipes)
+    const [recipeResult, pantry, weightData] = await Promise.all([loadRecipes(), loadIngredients(), loadWeight()])
+    // One that has not changed stays the same object: an open recipe page drops its unsaved changes for a new one.
+    setRecipes((before) => {
+      const had = new Map(before.map((r) => [r.id, r]))
+      return recipeResult.recipes.map((r) => (JSON.stringify(had.get(r.id)) === JSON.stringify(r) ? had.get(r.id)! : r))
+    })
     setInvalid(recipeResult.invalid)
     setIngredients(pantry)
+    setWeight(weightData)
   }
+  useEffect(
+    () =>
+      onOutside((paths) => {
+        if (paths && !paths.some((p) => /^data\/(recipes|ingredients|weight|profile)/.test(p))) return
+        void reloadAll().catch((e: Error) => setError(e.message))
+      }),
+    [],
+  )
   /** A product picked from a katalog shelf was saved; keep the list alphabetical, as the server sends it. */
   const saveIngredient = (entry: PantryIngredient) =>
     setIngredients((all) =>
-      [...all.filter((i) => i.id !== entry.id), entry].sort((a, b) => a.name.localeCompare(b.name, 'sv')),
+      [...all.filter((i) => i.id !== entry.id), entry].sort((a, b) => a.name.localeCompare(b.name, locale())),
     )
 
   // The recipe detail owns the whole page, so it keeps its own back link.
   if (route.name === 'recipe') {
-    const recipe = recipes.find((r) => r.id === route.id)
+    const recipe = opened
     if (loading) {
-      return (
-        <>
-          <Nav current={route.name} />
-          <p className="mx-auto max-w-5xl px-6 py-20 font-sans text-ink-faint">Laddar recept…</p>
-        </>
-      )
+      return <p className="mx-auto max-w-5xl px-6 py-20 font-sans text-ink-faint"><Working>{say('Laddar recept…')}</Working></p>
     }
     if (!recipe) {
       return (
-        <>
-        <Nav current={route.name} />
         <div className="mx-auto max-w-5xl px-6 py-20">
-          <h1 className="wonk font-display text-3xl text-ink">Receptet finns inte</h1>
+          <h1 className="wonk font-display text-3xl text-ink">{say('Receptet finns inte')}</h1>
           <p className="mt-3 font-sans text-[0.9rem] text-ink-soft">
-            Inget recept med id <code className="font-mono">{route.id}</code>.
+            {say('Det receptet finns inte: ')}<code className="font-mono">{route.id}</code>.
           </p>
           <a
             href="#"
             className="mt-5 inline-block rounded-[14px] bg-accent px-5 py-3 font-sans font-semibold text-paper hover:opacity-90"
           >
-            Till alla recept
+            {say('Till alla recept')}
           </a>
         </div>
-        </>
       )
     }
     // Keyed so another recipe opens fresh (2 portions, no picker open), while a save keeps the state.
     return (
-      <>
-        <Nav current={route.name} />
-        <RecipeDetail key={recipe.id} recipe={recipe} pantry={ingredients} onUpdated={upsert} onDeleted={drop} onIngredientSaved={saveIngredient} />
-      </>
+      <RecipeDetail key={recipe.id} recipe={recipe} pantry={ingredients} onUpdated={upsert} onDeleted={drop} onIngredientSaved={saveIngredient} />
     )
   }
 
   const heading =
-    route.name === 'ingredients'
-      ? { title: 'Ingredienser', lead: 'Uppslagna en gång: Livsmedelsverket för råvaror, Willys för det som har en förpackning.' }
-      : route.name === 'sortiment'
-        ? { title: 'Sortiment', lead: 'Allt du kan lägga på inköpslistan, som delas med telefonen.' }
+    route.name === 'goods'
+      ? { title: say('Varor'), lead: say('Allt som finns att laga av och att köpa.') }
       : route.name === 'calculator'
-        ? { title: 'Kalkylator', lead: 'Sätt ihop en ingredienslista och se kalorierna direkt.' }
+        ? { title: say('Kalkylator'), lead: say('Sätt ihop en ingredienslista och se kalorierna direkt.') }
         : route.name === 'weight'
-          ? { title: 'Vikt', lead: 'En vägning per dag räcker. Dagsbudgeten räknas om från den senaste.' }
+          ? { title: say('Vikt'), lead: say('En vägning per dag räcker. Dagsbudgeten räknas om från den senaste.') }
           : route.name === 'breakfast'
-            ? { title: 'Frukost', lead: 'Kalorierna räknas medan du väljer.' }
+            ? { title: say('Frukost'), lead: say('Välj vad du äter till frukost, så räknas kalorierna ut direkt.') }
             : route.name === 'plan'
-            ? { title: 'Veckan', lead: 'Sju kvällar framåt. Efter klockan fem börjar veckan i morgon.' }
+            ? { title: say('Veckan'), lead: say('Sju kvällar framåt. Efter klockan fem börjar den i morgon.') }
           : route.name === 'find'
-            ? { title: 'Hitta recept', lead: 'Svenska recept från ICA, Arla, Köket med flera. Det du vill ha hamnar i en kö till Claude.' }
+            ? { title: say('Hitta recept'), lead: '' }
+          : route.name === 'import'
+            ? { title: say('Lägg till recept'), lead: '' }
+          : route.name === 'ai'
+            ? { title: say('Lägg till med AI'), lead: '' }
+          : route.name === 'write'
+            ? { title: route.slug === null ? say('Skriv recept') : say('Ändra texten'), lead: '' }
+          : route.name === 'settings'
+            ? { title: say('Inställningar'), lead: '' }
           : inArchive
-            ? { title: 'Arkivet', lead: 'Recept du har lagt undan. Öppna ett och tryck Ta tillbaka.' }
+            ? { title: say('Arkivet'), lead: archived.length === 0 ? say('Här hamnar recept du har tröttnat på. Tryck på Arkivera på receptets sida, så försvinner det ur listan. Du kan ta tillbaka det när du vill.') : say('Recept du har lagt undan. Öppna ett och tryck Ta tillbaka.') }
+          : recipes.length === 0 && !loading && !error
+            ? { title: say('Recept'), lead: '' }
           : null
 
   return (
-    <div className="min-h-screen">
-      <Nav current={route.name} />
-
+    <div>
       {heading && (
         <div className="mx-auto max-w-6xl px-6 pt-9 pb-2">
           <h1 className="wonk font-display text-[clamp(2.2rem,5vw,3rem)] leading-[1.02] font-semibold text-ink">
             {heading.title}
           </h1>
-          <p className="mt-2 max-w-2xl font-sans text-[1rem] text-ink-soft">{heading.lead}</p>
+          {heading.lead && <p className="mt-2 max-w-2xl font-sans text-[1rem] text-ink-soft">{heading.lead}</p>}
         </div>
       )}
 
-      {route.name === 'list' && !loading && (
+      {route.name === 'list' && !loading && recipes.length > 0 && (
         <div className="mx-auto max-w-6xl px-6 pt-9">
           <TonightPanel recipes={meals} dailyTarget={dailyTarget} />
         </div>
       )}
 
-      {isList && !loading && listed.length > 0 && (
+      {isList && !loading && (listed.length > 0 || kinds.mat.length + kinds.bakning.length > 0) && (
         <div className="mx-auto max-w-6xl px-6 pt-12">
           {route.name === 'list' && (
-            <h2 className="wonk font-display text-[2.1rem] leading-tight font-semibold text-ink">Recept</h2>
+            <>
+              <h2 className="wonk font-display text-[2.1rem] leading-tight font-semibold text-ink">{say('Recept')}</h2>
+              <div role="tablist" aria-label={say('Sorts recept')} className="mt-3 flex flex-wrap gap-2">
+                {[false, true].map((b) => (
+                  <button
+                    key={String(b)}
+                    type="button"
+                    role="tab"
+                    aria-selected={baking === b}
+                    onClick={() => baking !== b && showKind(b)}
+                    className={`min-h-11 rounded-[14px] px-5 font-sans text-[1.05rem] font-semibold ${baking === b ? 'bg-accent text-paper' : 'bg-accent-soft text-ink hover:bg-salvia/50'}`}
+                  >
+                    {b ? BAKNING : MAT} <span className="numerals ml-1 font-normal opacity-75">{(b ? kinds.bakning : kinds.mat).length}</span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
           {range && (
-            <p className="numerals mt-1 font-sans text-[0.9rem] text-ink-soft">
-              {formatRecipeCount(listed.length)}{inArchive ? ' i arkivet' : ''}, {formatKcal(range.min)}–{formatKcal(range.max)} kcal per portion
+            <p className="numerals mt-3 font-sans text-[0.9rem] text-ink-soft">
+              {say('{0}{1}, {2}–{3} kcal per portion', formatRecipeCount(listed.length), inArchive ? say(' i arkivet') : '', formatKcal(range.min), formatKcal(range.max))}
               {dailyTarget !== null && latestWeighIn && (
                 <>
                   {'. '}
                   <a href={WEIGHT_HREF} className="underline decoration-rule underline-offset-4 hover:text-accent">
-                    Dagsbudget {formatKcal(dailyTarget)} kcal vid {String(latestWeighIn.kg).replace('.', ',')} kg
+                    {say('Dagsbudget {0} kcal vid {1}', formatKcal(dailyTarget), `${shownNumber(latestWeighIn.kg)} kg`)}
                   </a>
                 </>
               )}
@@ -294,19 +284,23 @@ export function App() {
       <main className={`mx-auto max-w-6xl px-6 pb-24 ${isList ? 'pt-1' : 'pt-8'}`}>
         {error && (
           <p className="rounded-[16px] bg-over-soft px-4 py-3 font-sans text-[0.9rem] text-ink">
-            Kunde inte hämta data: {error}
+            {say('Kunde inte hämta data: {0}', error)}
             <span className="mt-1 block text-[0.8rem] text-ink-soft">
-              Kör <code className="font-mono">start.cmd</code> och ladda om sidan.
+              {say('Stäng Receptbanken och öppna den igen.')}
             </span>
           </p>
         )}
 
-        {loading && <p className="font-sans text-[0.9rem] text-ink-faint">Laddar…</p>}
+        {loading && <p className="font-sans text-[0.9rem] text-ink-faint"><Working>{say('Laddar…')}</Working></p>}
 
-        {!loading && route.name === 'ingredients' && <IngredientGrid ingredients={ingredients} onChanged={reloadAll} />}
-        {!loading && route.name === 'sortiment' && <SortimentView pantry={ingredients} />}
-        {!loading && route.name === 'calculator' && <Calculator ingredients={ingredients} />}
+        {!loading && route.name === 'goods' && <GoodsView pantry={ingredients} category={route.category} onChanged={reloadAll} />}
+        {!loading && route.name === 'connect' && (aiOn ? <KeyGuide /> : <NoAi />)}
+        {!loading && route.name === 'calculator' && <Calculator ingredients={ingredients} onChanged={reloadAll} />}
         {!loading && route.name === 'plan' && <PlanView recipes={meals} pantry={ingredients} />}
+        {!loading && route.name === 'settings' && <SettingsView pantry={ingredients} />}
+        {!loading && route.name === 'import' && <ImportView key={route.slug} slug={route.slug} pantry={ingredients} onAdded={reloadAll} onIngredientSaved={saveIngredient} />}
+        {!loading && route.name === 'ai' && <AiView key={route.slug ?? ''} slug={route.slug} />}
+        {!loading && route.name === 'write' && <WriteView key={route.slug ?? ''} slug={route.slug} pantry={ingredients} onIngredientSaved={saveIngredient} />}
         {!loading && route.name === 'find' && <FindView recipes={recipes} />}
         {!loading && route.name === 'breakfast' && <BreakfastView
             recipes={breakfasts}
@@ -315,7 +309,19 @@ export function App() {
             onRecipeSaved={upsert}
           />}
         {!loading && route.name === 'weight' && weight && (
-          <WeightView profile={weight.profile} log={weight.log} onChanged={setWeightLog} />
+          <>
+            {(!weight.profile || editProfile) && (
+              <ProfileForm
+                profile={weight.profile}
+                onSaved={(profile) => {
+                  setWeight({ ...weight, profile })
+                  setEditProfile(false)
+                }}
+                onCancel={weight.profile ? () => setEditProfile(false) : undefined}
+              />
+            )}
+            <WeightView profile={weight.profile} log={weight.log} onChanged={setWeightLog} onEditProfile={() => setEditProfile(true)} />
+          </>
         )}
 
         {!loading && isList && (
@@ -326,7 +332,9 @@ export function App() {
                 filters={filters}
                 onChange={setFilters}
                 tags={tags}
+                clipCount={clipsOn ? listed.filter(hasClips).length : 0}
                 kcalCeiling={ceiling}
+                calories={!baking || inArchive}
                 resultCount={visible.length}
                 totalCount={listed.length}
               />
@@ -334,7 +342,7 @@ export function App() {
             {invalid.length > 0 && (
               <section className="mb-10 rounded-[16px] bg-ochre-soft px-4 py-3">
                 <h2 className="font-sans text-[0.8rem] font-semibold text-ochre">
-                  Underkända filer
+                  {say('Filer som inte gick att läsa')}
                 </h2>
                 <ul className="mt-2 space-y-1 font-sans text-[0.85rem] text-ink-soft">
                   {invalid.map(({ file, error: message }) => (
@@ -346,47 +354,44 @@ export function App() {
               </section>
             )}
 
-            {recipes.length === 0 && !error && (
-              <div className="max-w-md py-12">
-                <h2 className="wonk font-display text-3xl text-ink">Tomt än så länge</h2>
-                <p className="mt-3 font-sans text-[0.9rem] leading-relaxed text-ink-soft">
-                  Be din AI-assistent om ett recept, så räknas näringsvärdena fram och sparas i{' '}
-                  <code className="font-mono text-[0.85rem]">data/recipes/</code>. Under tiden
-                  finns {ingredients.length} sparade{' '}
-                  <a href={INGREDIENTS_HREF} className="text-accent underline underline-offset-4">
-                    ingredienser
-                  </a>{' '}
-                  och en{' '}
-                  <a href={CALCULATOR_HREF} className="text-accent underline underline-offset-4">
-                    kalkylator
-                  </a>{' '}
-                  att räkna med.
-                </p>
-              </div>
+            {route.name === 'list' && recipes.length === 0 && !error && (
+              <EmptyBox title={say('Här är tomt än')}>
+                <p>{say('Lägg till ditt första recept. Du kan söka, klistra in en adress eller skriva ett eget.')}</p>
+                {aiOn && <p className="text-ink-soft">{say('Du kan också fota det eller klistra in texten, så gör AI:n klart det.')}</p>}
+                <a href={FIND_HREF} className={EMPTY_BUTTON}>{say('Lägg till ett recept')}</a>
+              </EmptyBox>
             )}
 
-            {inArchive && archived.length === 0 && (
+            {route.name === 'list' && baking && recipes.length > 0 && kinds.bakning.length === 0 && (
               <div className="max-w-md py-12">
-                <h2 className="wonk font-display text-3xl text-ink">Arkivet är tomt</h2>
-                <p className="mt-3 font-sans text-[0.9rem] leading-relaxed text-ink-soft">
-                  Arkivera ett recept från receptsidan när du har tröttnat på det. Det försvinner ur listan men går
-                  att ta tillbaka härifrån.
+                <h2 className="wonk font-display text-3xl text-ink">{say('Inget bakat än')}</h2>
+                <p className="mt-3 font-sans text-[1rem] leading-relaxed text-ink-soft">
+                  {say('Lägg till ett under ')}
+                  <a href={FIND_HREF} className="text-accent underline underline-offset-4">
+                    {say('Hitta recept')}
+                  </a>
+                  {say('. Ligger något fel går det att flytta längst ner på receptets sida.')}
                 </p>
               </div>
             )}
 
             {listed.length > 0 && visible.length === 0 && (
               <div className="max-w-md py-12">
-                <h2 className="wonk font-display text-3xl text-ink">Inga träffar</h2>
+                <h2 className="wonk font-display text-3xl text-ink">{say('Inga träffar')}</h2>
                 <p className="mt-3 font-sans text-[0.9rem] leading-relaxed text-ink-soft">
-                  Inget recept matchar filtren. Prova att höja kaloritaket eller rensa sökningen.
+                  {say('Inget recept matchar filtren. {0}', baking ? say('Prova att rensa sökningen.') : say('Prova att höja kaloritaket eller rensa sökningen.'))}
                 </p>
+                {elsewhere > 0 && (
+                  <button type="button" onClick={() => showKind(!baking)} className="mt-5 block rounded-[14px] bg-accent px-5 py-3 font-sans text-[1rem] font-semibold text-paper hover:opacity-90">
+                    {say('Visa {0} under {1}', elsewhere, baking ? MAT : BAKNING)}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}
                   className="mt-5 border-[1.5px] border-rule px-4 py-2 font-sans text-[0.8rem] text-ink transition-colors hover:border-accent"
                 >
-                  Rensa filter
+                  {say('Rensa filter')}
                 </button>
               </div>
             )}
@@ -404,14 +409,14 @@ export function App() {
             {route.name === 'list' && archived.length > 0 && (
               <p className="mt-16 border-t border-rule pt-4 font-sans text-[0.85rem] text-ink-faint">
                 <a href={ARCHIVE_HREF} className="hover:text-accent">
-                  Arkivet ({archived.length})
+                  {say('Arkivet ({0})', archived.length)}
                 </a>
               </p>
             )}
             {inArchive && (
               <p className="mt-16 border-t border-rule pt-4 font-sans text-[0.85rem] text-ink-faint">
                 <a href="#" className="hover:text-accent">
-                  Tillbaka till receptlistan
+                  {say('Tillbaka till receptlistan')}
                 </a>
               </p>
             )}
@@ -422,7 +427,7 @@ export function App() {
       <footer className="border-t border-rule">
         <div className="mx-auto max-w-6xl px-6 py-8">
           <p className="font-sans text-[0.8rem] text-ink-faint">
-            Kalorier från Livsmedelsverket och Willys förpackningar, gram för gram. Foton från Pexels och Willys.
+            {say('Kalorierna kommer från {0} och från förpackningarna. Foton från Pexels och Wikipedia.', tablesNamed())}
           </p>
         </div>
       </footer>

@@ -28,12 +28,12 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import './net.ts'
+import { home } from './net.ts'
 import { DATA_DIR } from './paths.ts'
 import { NutrientsSchema, scaleToGrams, type Nutrients, type FdcDataType } from '../../src/schema.ts'
 import { tableDensity } from '../../src/units.ts'
 
-const SITE = 'https://www.willys.se'
+const SITE = home('willys', 'https://www.willys.se')
 const CACHE_DIR = join(DATA_DIR, '.cache', 'willys')
 /** The shop front rejects requests without a browser-ish user agent. */
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (receptbank, local)', Accept: 'application/json' }
@@ -48,6 +48,8 @@ export type WillysHit = {
   line: string
   price: string
   comparePrice: string
+  /** Its picture, 500 px; absent in lists cached before 2026-12-30. */
+  imageUrl?: string
 }
 
 export type WillysProduct = {
@@ -73,7 +75,7 @@ export type WillysProduct = {
   basisNote: string | null
   /** Willys' own category path, e.g. ["Mejeri, ost & ägg", "Allergi mejeri", "Filmjölk & Yoghurt"]. */
   categoryPath: string[]
-  /** Packshot URL (500 px), or null when the product has none. */
+  /** The store's picture (500 px), or null. Not kept: a vara's picture is chosen by hand (scripts/varubild.ts). */
   imageUrl: string | null
   /**
    * The label's per-portion basis in grams, when it carries one beside the
@@ -81,6 +83,8 @@ export type WillysProduct = {
    */
   portionGrams: number | null
   /** Shelf price when fetched; changes with the week, so shown with its date. */
+  /** Minutes to cook or bake it, from–to, as the packet says. */
+  cookMinutes: [number, number] | null
   price: WillysPrice | null
 }
 
@@ -180,6 +184,11 @@ const ROWS: Readonly<Record<keyof Nutrients, { code: string; unit: string }>> = 
   sodium: { code: 'salt', unit: 'gram' },
 }
 
+const largePicture = (r: Record<string, unknown>): { imageUrl?: string } => {
+  const url = (r['image'] as { url?: string } | null | undefined)?.url
+  return url ? { imageUrl: url.replace(/,t_\d+/, ',t_500') } : {}
+}
+
 /** Grams of salt to milligrams of sodium: NaCl is 39.3 % Na by mass. */
 const SODIUM_MG_PER_G_SALT = 393
 
@@ -228,6 +237,7 @@ export async function searchProducts(query: string, size = 20): Promise<WillysHi
     line: String(r['productLine2'] ?? ''),
     price: String(r['price'] ?? ''),
     comparePrice: `${r['comparePrice'] ?? ''}/${r['comparePriceUnit'] ?? ''}`,
+    ...largePicture(r),
   }))
 }
 
@@ -264,13 +274,6 @@ export async function searchAll(
   }
   // The same product can surface on two pages when the ranking shifts mid-crawl.
   return [...new Map(out.map((h) => [h.code, h])).values()]
-}
-
-/** Download a packshot. Returns the bytes, or null if the image server refuses. */
-export async function downloadImage(url: string): Promise<Buffer | null> {
-  const response = await fetch(url, { headers: HEADERS }).catch(() => null)
-  if (!response || !response.ok) return null
-  return Buffer.from(await response.arrayBuffer())
 }
 
 /** "100008803_ST" or "100008803" both work; the suffix is tried when absent. */
@@ -335,6 +338,7 @@ export async function getProduct(
     categoryPath: listing.categoryPath,
     imageUrl: listing.imageUrl,
     portionGrams,
+    cookMinutes: listing.cookMinutes,
     price: listing.price,
   }
 }
@@ -370,7 +374,20 @@ export type WillysListing = {
   displayVolume: string
   categoryPath: string[]
   imageUrl: string | null
+  /** Minutes to cook or bake it, from–to, as the packet says. */
+  cookMinutes: [number, number] | null
   price: WillysPrice | null
+}
+
+/**
+ * How long the packet says to cook or bake it: "Kokas 8-9 minuter", "Koktid 8", "Grädda … i ugnen …
+ * 10–12 minuter". The first time in it is the cooking, what comes after is resting. Null when it gives
+ * none, or is not read safely (the shop's answer is cut off after some 200 characters): rice steeped for hours, tortillas in seconds and foil.
+ */
+export function cookMinutesIn(text: string): [number, number] | null {
+  if (/förkokning|sek\b|sekunder|folie|frysta \d/i.test(text)) return null
+  const m = /(\d+)\s*(?:[-–]\s*(\d+)\s*)?min/i.exec(text) ?? /koktid:?\s*(\d+)(?:\s*[-–]\s*(\d+))?/i.exec(text)
+  return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null
 }
 
 function listingOf(raw: Record<string, unknown>, code: string): WillysListing {
@@ -387,6 +404,7 @@ function listingOf(raw: Record<string, unknown>, code: string): WillysListing {
       // The last crumb is the product itself; the path is only its categories.
       .filter((n) => n && n !== 'Alla varor' && n !== name),
     imageUrl: ((raw['image'] as { url?: string } | undefined)?.url as string | undefined) ?? null,
+    cookMinutes: cookMinutesIn(String(raw['preparationDescription'] ?? '')),
     price: priceValue === null ? null : { value: priceValue, unit: String(raw['priceUnit'] ?? 'kr/st'), compare },
   }
 }

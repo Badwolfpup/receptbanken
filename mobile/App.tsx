@@ -1,115 +1,149 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { App as NativeApp } from '@capacitor/app'
-import { MEALS, withMeal, type Meal, type PlanEntry } from '../src/schema.ts'
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { MEALS, withMeal, type Meal, type PlanEntry, type Recipe } from '../src/schema.ts'
 import type { Method } from '../src/method.ts'
-import { formatAmounts, shoppingList, type ShoppingDay } from '../src/shoppingList.ts'
+import { formatBuy, shoppingList, type ShoppingDay } from '../src/shoppingList.ts'
+import { together } from '../src/together.ts'
 import { sideNote, withSide } from '../src/serving.ts'
-import { isFreeText } from '../src/sortiment.ts'
-import { WEEKDAYS, dateLabel, fromIso, isoLocal, tonightDate, windowDays } from '../src/planDays.ts'
+import { isFreeText, sameExtra } from '../src/sortiment.ts'
+import { dayIn, dateLabel, fromIso, isoLocal, shortDay, tonightDate, weekdayIn, windowDays } from '../src/planDays.ts'
 import {
-  BUILT_IN_IMAGES,
-  imageBase,
   installApp,
   installedVersion,
   latestApp,
+  loadLink,
   loadBasket,
   loadCooking,
   loadChoices,
-  loadExtraQueue,
   loadHome,
-  loadKnownExtras,
-  loadKnownPlan,
   loadNotShopping,
   loadOwnAisles,
   loadOwnAislesCitygross,
   loadShop,
   loadRecentExtras,
-  loadQueue,
-  loadStored,
   saveBasket,
+  saveLink,
   saveCooking,
   saveChoices,
-  saveExtraQueue,
   saveHome,
-  saveKnownExtras,
-  saveKnownPlan,
   saveNotShopping,
   saveOwnAisles,
   saveOwnAislesCitygross,
   saveShop,
   saveRecentExtras,
-  saveQueue,
-  sendExtraQueue,
-  sendQueue,
-  takePhoneOnlyExtras,
-  update,
   type AppVersion,
-  type Progress,
-  type Stored,
 } from './store.ts'
 import { aislesFor, shopsOf, type Shop } from './stores.ts'
-import { applyOps, deleteOp, placementOfKey, queueOp, withShop, type Choice, type Placement, type PlanOp } from './plan.ts'
+import { placementOfKey, withShop, type Choice, type Placement } from './plan.ts'
 import { atHome, EMPTY_HOME, type Home } from './home.ts'
 import { WeekView, type WeekDay } from './WeekView.tsx'
 import { RecipeBrowser } from './RecipeBrowser.tsx'
 import { RecipeSheet, type SheetDay } from './RecipeSheet.tsx'
 import { HomeList } from './HomeList.tsx'
-import { ShopList } from './ShopList.tsx'
+import { ShopList, ShopPicker } from './ShopList.tsx'
+import { ExtraList } from './ExtraList.tsx'
+import { Menu, type Tab } from './Menu.tsx'
 import { AddItem } from './AddItem.tsx'
 import { EditExtra } from './EditExtra.tsx'
 import { CookMode } from './CookMode.tsx'
-import { cookSteps, cookingOver, startCooking, type Cooking } from './cooking.ts'
-import { cancelRing } from './timers.ts'
+import { phoneKit } from './phoneKit.ts'
+import { setCookOpener } from '../src/cook.ts'
+import { askConfirm } from '../src/ask.ts'
+import { cookPages, cookSteps, cookingOver, mergeTimers, startCooking, type Cooking } from './cooking.ts'
+import { connect, hostPort, LinkError, reach, useLink as holdLink, type Link } from './link.ts'
+import { ScanCode } from './ScanCode.tsx'
+import { onTimers, stopTimers } from './timers.ts'
+import { More } from './More.tsx'
+import { takeOver } from './old.ts'
+import { onBank, openBank, pictureUrl, readLists, readPackage, type Package } from './bank/index.ts'
+import { forgetLast, syncBank, waiting, type Progress } from './bank/sync.ts'
+import { View } from '../src/App.tsx'
+import { AskHost } from '../src/components/AskHost.tsx'
+import { FirstRun } from '../src/components/FirstRun.tsx'
+import { onBreakfastPage } from '../src/aiOn.ts'
+import { readAi } from '../src/ai.ts'
+import { AiBar } from '../src/components/AiView.tsx'
+import { ChangeHost } from '../src/components/ChangeRecipe.tsx'
+import { FIND_HREF, recipeHref, useRoute } from '../src/routing.ts'
+import { useTheme } from '../src/theme.ts'
+import { isFirstTime, loadSettings, useSettings, usualPortions } from '../src/settings.ts'
 import {
-  applyExtraOps,
   extraKey,
   extraLines,
-  queueExtraOp,
+  inBasket,
   renameAisle,
   withRecent,
   type Extra,
-  type ExtraOp,
   type RecentExtra,
   type ShopLine,
 } from './extras.ts'
+import { locale, say } from '../src/language.ts'
+import { Working } from '../src/components/Working.tsx'
 
 /**
- * The phone app (docs/mobilapp-plan.html). Veckan is the start page: the PC's
- * plan, changed here too and sent back, plus dishes for "Någon dag". The ticked
- * dishes make the shopping list: Har hemma, then Handla. Everything is drawn from
- * the copy on the phone, so it works in the shop without a network.
+ * The phone app (docs/mobilapp-plan.html), five pages in a menu at the bottom (2026-12-29).
+ * Veckan is the start page: the PC's plan, changed here too and sent back, plus dishes for
+ * "Någon dag". The ticked dishes make the shopping list under Handla: Har hemma, then I
+ * butiken. The whole bank is on the phone (mobile/bank/), so everything works without a
+ * network and without a computer; the program's own pages are shown for what is not special
+ * to a phone, one at a time in place of the tabs (by address, src/routing.ts).
  */
 
-/** Typed once on the phone: the PC's address on the home network and the LAN port. */
-const DEFAULT_ADDRESS = ''
+/** The address typed in before there was a code: until the phone is connected, a mended app is still found there. */
 const ADDRESS_KEY = 'receptbanken.address'
-
-function savedAddress(): string {
-  try {
-    return localStorage.getItem(ADDRESS_KEY) ?? DEFAULT_ADDRESS
-  } catch {
-    return DEFAULT_ADDRESS
-  }
-}
+/** ISO time of the last sync, also when there was nothing new. */
+const SYNCED_KEY = 'receptbanken.synkad'
+/** The day the whole network was last searched for the computer unasked: once a day is enough. */
+const SEARCHED_KEY = 'receptbanken.letade'
+/** Which half of Handla was shown last: closed in the middle of the shop, it opens there again. */
+const IN_SHOP_KEY = 'receptbanken.butiken'
+/** Opened again within this, the app does not sync anew. */
+const REST = 60_000
+/** While it is open at home, how often it asks whether something is new on the computer. */
+const LISTEN = 20_000
 
 const fetchedLabel = (iso: string): string =>
-  new Date(iso).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+const toTop = () => document.querySelector('main:not([hidden])')?.scrollTo(0, 0)
+
+const PAGE_TITLE = 'wonk flex min-h-12 items-center font-display text-[1.9rem] leading-tight font-semibold text-ink'
+
+/** A tab's page. The others stay where they were scrolled, and what is typed in them. */
+function Page({ shown, label, children }: { shown: boolean; label: string; children: ReactNode }) {
+  return (
+    <main hidden={!shown} aria-label={label} className="pt-safe h-full overflow-y-auto px-4">
+      <div className="pt-3 pb-10">{children}</div>
+    </main>
+  )
+}
+
+const BREAKFAST = { name: 'breakfast' } as const
+const NO_ENTRIES: PlanEntry[] = []
 
 type Sheet = { recipeId: string; current: Placement | null; suggested: Placement | null }
 
 export function App() {
-  const [address, setAddress] = useState(savedAddress)
-  const [stored, setStored] = useState<Stored | null>(null)
-  const [storedImages, setStoredImages] = useState('')
+  const { portions: usual } = useSettings()
+  const [link, setLink] = useState<Link | null>(null)
+  const linkRef = useRef(link)
+  linkRef.current = link
+  const [scanning, setScanning] = useState(false)
+  const [synced, setSynced] = useState(() => localStorage.getItem(SYNCED_KEY))
+  /** The bank as the phone's own pages want it; null until there is one. */
+  const [stored, setStored] = useState<Package | null>(null)
+  /** A new bank whose first page is not answered yet. */
+  const [first, setFirst] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [someday, setSomeday] = useState<Choice[]>([])
-  const [known, setKnown] = useState<PlanEntry[] | null>(null)
-  const [queue, setQueue] = useState<PlanOp[]>([])
+  /** Something was changed here that the computer has not got. */
+  const [pending, setPending] = useState(false)
   const [notShopping, setNotShopping] = useState<string[]>([])
   const [home, setHome] = useState<Home>(EMPTY_HOME)
   const [basket, setBasket] = useState<string[]>([])
@@ -122,200 +156,150 @@ export function App() {
     void loadShop().then(setShop)
     void loadOwnAislesCitygross().then(setOwnAislesCitygross)
   }, [])
-  const [knownExtras, setKnownExtras] = useState<Extra[] | null>(null)
-  const [extraQueue, setExtraQueue] = useState<ExtraOp[]>([])
   const [recentExtras, setRecentExtras] = useState<RecentExtra[]>([])
   const [adding, setAdding] = useState(false)
+  /** The shelf opened in "Lägg till vara", to choose a sort from. */
+  const [sorts, setSorts] = useState<string | null>(null)
   /** The extra vara open in "Ändra vara", by id. */
   const [editing, setEditing] = useState<string | null>(null)
-  const [browse, setBrowse] = useState<{ target: string | null } | null>(null)
+  const [browse, setBrowse] = useState<{ target: string } | null>(null)
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const [showHome, setShowHome] = useState(false)
-  const [showShop, setShowShop] = useState(false)
+  const route = useRoute()
+  /** One of the program's pages is open, in place of the tab. */
+  const inside = route.name !== 'list'
+  const [tab, setTabState] = useState<Tab>('veckan')
+  const setTab = (next: Tab) => {
+    if (inside) window.location.hash = ''
+    setTabState(next)
+  }
+  // A link to Veckan is to the phone's own.
+  useEffect(() => {
+    if (route.name !== 'plan') return
+    window.location.replace('#')
+    setTabState('veckan')
+  }, [route.name])
+  // The clock and the battery stay readable whatever was chosen in Inställningar.
+  const dark = useTheme() === 'dark'
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
+  }, [dark])
+  const [inShop, setInShopState] = useState(() => localStorage.getItem(IN_SHOP_KEY) === '1')
+  const setInShop = (next: boolean) => {
+    localStorage.setItem(IN_SHOP_KEY, next ? '1' : '0')
+    setInShopState(next)
+    toTop()
+  }
   const [version, setVersion] = useState<number | null>(null)
-  /** A shared app's user with a bank of their own on a PC: the address field is open. */
-  const [connecting, setConnecting] = useState(false)
   const [newApp, setNewApp] = useState<AppVersion | null>(null)
   const [installing, setInstalling] = useState(false)
   const [installNote, setInstallNote] = useState<string | null>(null)
   const [cooking, setCookingState] = useState<Cooking | null>(null)
+  const cookingRef = useRef<Cooking | null>(null)
   const [cookOpen, setCookOpen] = useState(false)
+  /** Begun on the recipe's own page, with what was not saved there: cooked as it was seen. */
+  const [cookAs, setCookAs] = useState<Recipe | null>(null)
+
+  /** What is on the screen, read from the bank again. */
+  const showBank = () => {
+    setFirst(isFirstTime())
+    const bank = readPackage()
+    setCookAs(null)
+    setStored(bank.recipes.length > 0 || !isFirstTime() ? bank : null)
+  }
+
+  /** The first page is answered: what a shared app from before had of its own is put in the new bank. */
+  const begun = async () => {
+    await loadSettings()
+    await takeOver(false)
+    showBank()
+  }
 
   useEffect(() => {
-    void Promise.all([
-      loadStored(),
-      imageBase(),
-      loadChoices(),
-      installedVersion(),
-      loadHome(),
-      loadKnownPlan(),
-      loadQueue(),
-      loadNotShopping(),
-      loadBasket(),
-      loadOwnAisles(),
-      loadKnownExtras(),
-      loadExtraQueue(),
-      takePhoneOnlyExtras(),
-      loadRecentExtras(),
-      loadCooking(),
-    ]).then(([pkg, url, saved, own, homeSaved, knownSaved, queued, skipped, basketSaved, aislesSaved, extrasKnown, extrasQueued, phoneOnly, recentSaved, cookingSaved]) => {
+    void (async () => {
+      await openBank()
+      void readAi()
+      const [, saved, own, homeSaved, skipped, basketSaved, aislesSaved, recentSaved, cookingSaved, linkSaved] = await Promise.all([
+        loadSettings(),
+        loadChoices(),
+        installedVersion(),
+        loadHome(),
+        loadNotShopping(),
+        loadBasket(),
+        loadOwnAisles(),
+        loadRecentExtras(),
+        loadCooking(),
+        loadLink(),
+      ])
+      keepLink(linkSaved)
       if (cookingSaved && cookingOver(cookingSaved)) {
-        void cancelRing(cookingSaved.timers.map((t) => t.id))
+        stopTimers(cookingSaved.timers)
         void saveCooking(null)
-      } else setCookingState(cookingSaved)
-      setKnownExtras(extrasKnown)
-      ownPlan.current = knownSaved ?? []
-      ownExtras.current = extrasKnown ?? []
-      // Extra varor from before the PC kept them are queued for it, once.
-      let extraOps = extrasQueued
-      for (const item of phoneOnly) extraOps = queueExtraOp(extraOps, { id: newId(), kind: 'put', item })
-      extraQueueRef.current = extraOps
-      setExtraQueue(extraOps)
-      if (phoneOnly.length > 0) void saveExtraQueue(extraOps)
+      } else {
+        cookingRef.current = cookingSaved
+        setCookingState(cookingSaved)
+      }
       setRecentExtras(recentSaved)
       setBasket(basketSaved)
       setOwnAisles(aislesSaved)
-      setStored(pkg)
-      setStoredImages(url)
       setSomeday(saved)
       setVersion(own)
       setHome(homeSaved)
-      setKnown(knownSaved)
-      // Days' Handla ticks were kept here before the plan carried them: moved over once.
-      let planOps = queued
-      const dayKeys = skipped.filter((k) => k.startsWith('d:'))
-      if (dayKeys.length > 0) {
-        const today = isoLocal(new Date())
-        const current = new Map(
-          applyOps(knownSaved ?? pkg?.plan.entries ?? [], queued).filter((e) => !e.meal).map((e) => [e.date, e]),
-        )
-        for (const key of dayKeys) {
-          const entry = current.get(key.slice(2))
-          if (entry && entry.date >= today && entry.shop !== false) {
-            planOps = queueOp(planOps, { id: newId(), kind: 'put', entry: withShop(entry, false) })
-          }
-        }
-        void saveQueue(planOps)
-        void saveNotShopping(skipped.filter((k) => !k.startsWith('d:')))
-      }
-      setQueue(planOps)
-      setNotShopping(skipped.filter((k) => !k.startsWith('d:')))
+      setNotShopping(skipped)
+      if (!isFirstTime() && !linkSaved) await takeOver(false)
+      showBank()
       setLoaded(true)
-      queueRef.current = planOps
-      if (planOps.length > 0 || extraOps.length > 0) void flush()
-    })
-    // flush reads refs only, so it is safe to call from here once.
+      if (linkSaved) void sync(false)
+      else {
+        void lookForApp()
+      }
+    })()
+    // sync, showBank and lookForApp read refs and the bank only, so they are safe to call from here once.
   }, [])
 
+  // Everything written in the bank, here or by the sync, is shown at once and sent on.
+  const sending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(
+    () =>
+      onBank(({ paths, from }) => {
+        const any = (what: RegExp) => paths.some((p) => what.test(p))
+        if (any(/^data\/(recipes|ingredients|katalog|images|varor|gangar|butik)/)) showBank()
+        else if (any(/^data\/(plan|inkopslista)\.json$/)) setStored((bank) => bank && { ...bank, ...readLists() })
+        if (from === 'computer' || !linkRef.current) return
+        setPending(true)
+        clearTimeout(sending.current)
+        sending.current = setTimeout(() => void syncRef.current(false), 400)
+      }),
+    [],
+  )
+
   // -------------------------------------------------------------------------
-  // The plan and the extra varor: changes applied here at once, queued, and sent
-  // when the PC answers
+  // The plan and the extra varor
   // -------------------------------------------------------------------------
 
-  const queueRef = useRef<PlanOp[]>([])
-  const extraQueueRef = useRef<ExtraOp[]>([])
-  const addressRef = useRef(address)
-  addressRef.current = address
-  const flushing = useRef<Promise<void> | null>(null)
-
-  const setQueued = (next: PlanOp[]) => {
-    queueRef.current = next
-    setQueue(next)
-    void saveQueue(next)
-  }
-
-  const setExtraQueued = (next: ExtraOp[]) => {
-    extraQueueRef.current = next
-    setExtraQueue(next)
-    void saveExtraQueue(next)
-  }
-
-  /**
-   * Send what is queued. Changes made while a round is out go in the next round, until
-   * the queues are empty or a round gets nothing through (no network): "Klar med
-   * handlingen" queues several at once, and they should all reach the PC now.
-   */
-  function flush(): Promise<void> {
-    if (flushing.current) return flushing.current
-    const run = (async () => {
-      for (let round = 0; round < 10; round++) {
-        if (queueRef.current.length + extraQueueRef.current.length === 0) return
-        if ((await flushRound()) === 0) return
-      }
-    })().finally(() => {
-      flushing.current = null
-    })
-    flushing.current = run
-    return run
-  }
-
-  /** One pass over both queues; how many changes got through. */
-  async function flushRound(): Promise<number> {
-    let through = 0
-    {
-      const snapshot = queueRef.current
-      if (snapshot.length > 0) {
-        const { sent, entries } = await sendQueue(addressRef.current, snapshot)
-        if (entries) {
-          setKnown(entries)
-          void saveKnownPlan(entries)
-        }
-        if (sent.length > 0) setQueued(queueRef.current.filter((op) => !sent.includes(op.id)))
-        through += sent.length
-      }
-      const extraSnapshot = extraQueueRef.current
-      if (extraSnapshot.length > 0) {
-        const { sent, items } = await sendExtraQueue(addressRef.current, extraSnapshot)
-        if (items) {
-          setKnownExtras(items)
-          void saveKnownExtras(items)
-        }
-        if (sent.length > 0) setExtraQueued(extraQueueRef.current.filter((op) => !sent.includes(op.id)))
-        through += sent.length
-      }
-    }
-    return through
-  }
-
-  // A shared app on its built-in package has no PC to send to: the phone's own list is the
-  // truth. Refs, since "Klar med handlingen" makes several changes in one go.
-  const ownPlan = useRef<PlanEntry[]>([])
-  const ownExtras = useRef<Extra[]>([])
-
-  const change = (op: PlanOp) => {
-    if (stored?.builtIn) {
-      ownPlan.current = applyOps(ownPlan.current, [op])
-      setKnown(ownPlan.current)
-      void saveKnownPlan(ownPlan.current)
-      return
-    }
-    setQueued(queueOp(queueRef.current, op))
-    void flush()
-  }
-
-  const changeExtra = (op: ExtraOp) => {
-    if (stored?.builtIn) {
-      ownExtras.current = applyExtraOps(ownExtras.current, [op])
-      setKnownExtras(ownExtras.current)
-      void saveKnownExtras(ownExtras.current)
-      return
-    }
-    setExtraQueued(queueExtraOp(extraQueueRef.current, op))
-    void flush()
-  }
+  /** Asked of the bank here in the phone; it only fails when the phone's storage does. */
+  const tellBank = (method: 'PUT' | 'DELETE', path: string, body?: unknown) =>
+    void fetch(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) })
+      .then(async (r) => (r.ok ? undefined : Promise.reject(new Error(((await r.json()) as { error: string }).error))))
+      .catch((e: Error) => window.alert(e.message))
+  const putDay = (entry: PlanEntry) => tellBank('PUT', '/api/plan?meals=1', entry)
+  const clearDay = ({ date, meal: m }: { date: string; meal: Meal }) => tellBank('DELETE', `/api/plan/${date}${m === 'lunch' ? '/lunch' : ''}?meals=1`)
+  const putExtra = (item: Extra) => tellBank('PUT', '/api/inkopslista', item)
+  const removeExtra = (id: string) => tellBank('DELETE', `/api/inkopslista/${id}`)
 
   const setSomedayList = (next: Choice[]) => {
     setSomeday(next)
     void saveChoices(next)
   }
 
+  const appAddress = () => hostPort() ?? localStorage.getItem(ADDRESS_KEY)
+
   async function runInstall() {
     setInstalling(true)
     setInstallNote(null)
     try {
-      const outcome = await installApp(address)
+      const outcome = await installApp(appAddress() ?? '')
       if (outcome === 'permission') {
-        setInstallNote('Tillåt Receptbanken att installera appar, gå tillbaka hit och tryck Installera igen.')
+        setInstallNote(say('Tillåt Receptbanken att installera appar, gå tillbaka hit och tryck Installera igen.'))
       }
     } catch (e) {
       setInstallNote(String(e instanceof Error ? e.message : e))
@@ -324,41 +308,102 @@ export function App() {
     }
   }
 
-  async function runUpdate() {
-    setUpdating(true)
-    setError(null)
-    setProgress(null)
+  /** On its own, so a package that fails to arrive cannot hide the app that might be its fix. */
+  async function lookForApp() {
+    const address = appAddress()
+    if (!address) return
     try {
-      localStorage.setItem(ADDRESS_KEY, address)
+      const [latest, own] = await Promise.all([latestApp(address), installedVersion()])
+      setNewApp(latest && own !== null && latest.versionCode > own ? latest : null)
     } catch {
-      // Only a convenience; the update below is what matters.
+      // Not at home, or the program is closed.
     }
-    // A newer app is looked for on its own, so a package that fails to arrive cannot
-    // hide the update that might be its fix.
-    try {
-      const latest = await latestApp(address)
-      setNewApp(latest && version !== null && latest.versionCode > version ? latest : null)
-    } catch {
-      // Reported by the package fetch below if the PC cannot be reached at all.
+  }
+
+  // -------------------------------------------------------------------------
+  // The sync: by itself when the app is opened at home, or on "Synka"
+  // -------------------------------------------------------------------------
+
+  const syncing = useRef<Promise<void> | null>(null)
+  const lastSync = useRef(0)
+  /** The computer answered last time; when not, it is asked again more seldom. */
+  const answers = useRef(false)
+
+  function keepLink(next: Link | null) {
+    setLink(next)
+    linkRef.current = next
+    holdLink(next, (found) => {
+      setLink(found)
+      void saveLink(found)
+    })
+  }
+
+  /** `asked`: the button was pressed, so it says what goes wrong and looks for the computer everywhere. */
+  async function sync(asked: boolean): Promise<void> {
+    if (syncing.current) {
+      await syncing.current
+      if (!asked) return
+    }
+    const run = syncOnce(asked).finally(() => (syncing.current = null))
+    syncing.current = run
+    return run
+  }
+
+  async function syncOnce(asked: boolean) {
+    lastSync.current = Date.now()
+    if (asked) {
+      setUpdating(true)
+      setError(null)
     }
     try {
-      // The phone's changes go first, so the plan that comes back already has them.
-      await flush()
-      const pkg = await update(address, setProgress)
-      setStored(pkg)
-      setConnecting(false)
-      setKnown(pkg.plan.entries)
-      void saveKnownPlan(pkg.plan.entries)
-      if (pkg.extras) {
-        setKnownExtras(pkg.extras)
-        void saveKnownExtras(pkg.extras)
-      }
+      const day = isoLocal(new Date())
+      const search = asked || localStorage.getItem(SEARCHED_KEY) !== day
+      if (search) localStorage.setItem(SEARCHED_KEY, day)
+      await reach(search)
+      await lookForApp()
+      await syncBank(setProgress)
+      await loadSettings()
+      // What an older app had waiting is put in the bank now that it has come, and goes with the next round.
+      await takeOver(true)
+      showBank()
+      setPending(await waiting())
+      const now = new Date().toISOString()
+      localStorage.setItem(SYNCED_KEY, now)
+      setSynced(now)
+      answers.current = true
+      setError(null)
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
+      answers.current = false
+      if (asked || (e instanceof LinkError && e.why === 'removed')) setError(String(e instanceof Error ? e.message : e))
     } finally {
       setUpdating(false)
       setProgress(null)
     }
+  }
+
+  const syncRef = useRef(sync)
+  syncRef.current = sync
+  useEffect(() => {
+    const handle = NativeApp.addListener('resume', () => {
+      if (linkRef.current && Date.now() - lastSync.current > REST) void syncRef.current(false)
+    })
+    const timer = setInterval(() => {
+      if (!linkRef.current || document.visibilityState !== 'visible' || syncing.current) return
+      if (answers.current || Date.now() - lastSync.current > REST) void syncRef.current(false)
+    }, LISTEN)
+    return () => {
+      clearInterval(timer)
+      void handle.then((h) => h.remove())
+    }
+  }, [])
+
+  const onCode = async (text: string) => {
+    const next = await connect(text)
+    if (next.id !== linkRef.current?.id) await forgetLast()
+    await saveLink(next)
+    keepLink(next)
+    setScanning(false)
+    void sync(true)
   }
 
   // -------------------------------------------------------------------------
@@ -367,13 +412,27 @@ export function App() {
   // -------------------------------------------------------------------------
 
   const setCooking = (next: Cooking | null) => {
+    cookingRef.current = next
     setCookingState(next)
     void saveCooking(next)
   }
 
+  // Once the saved cooking is read: what was pressed on a timer's notification meanwhile, and from then on.
+  const cookingRead = cooking !== null
+  useEffect(() => {
+    if (!cookingRead) return
+    return onTimers((native) => {
+      const now = cookingRef.current
+      if (!now) return
+      const timers = mergeTimers(now.timers, native)
+      if (JSON.stringify(timers) !== JSON.stringify(now.timers)) setCooking({ ...now, timers })
+    })
+  }, [cookingRead])
+
   const endCooking = () => {
-    if (cooking) void cancelRing(cooking.timers.map((t) => t.id))
+    if (cooking) stopTimers(cooking.timers)
     setCooking(null)
+    setCookAs(null)
     setCookOpen(false)
   }
 
@@ -385,17 +444,28 @@ export function App() {
     return () => clearInterval(check)
   }, [cooking])
 
-  const startCook = (recipeId: string, portions: number, side: string | undefined, method: Method) => {
-    const recipe = byId.get(recipeId)
+  const startCook = async (recipeId: string, portions: number, side: string | undefined, method: Method, seen: Recipe | null = null) => {
+    const recipe = seen ?? byId.get(recipeId)
     if (!recipe) return
-    if (cooking && cooking.recipeId !== recipeId) {
-      const other = byId.get(cooking.recipeId)?.title ?? 'en annan rätt'
-      if (!window.confirm(`Du lagar ${other}. Avsluta den och börja med ${recipe.title}?`)) return
-      void cancelRing(cooking.timers.map((t) => t.id))
+    // Pressed again for the one that is being cooked: go on with it.
+    if (seen && cooking?.recipeId === recipeId && cooking.portions === portions && (cooking.method ?? 'ugn') === method) {
+      setCookAs(seen)
+      return setCookOpen(true)
     }
+    if (cooking && cooking.recipeId !== recipeId) {
+      const other = byId.get(cooking.recipeId)?.title ?? say('en annan rätt')
+      if (!(await askConfirm(say('Börja med {0}?', recipe.title), say('Du lagar {0}. Den avslutas då.', other), say('Börja')))) return
+      stopTimers(cooking.timers)
+    }
+    setCookAs(seen)
     setCooking(startCooking(recipe, portions, side, method))
     setCookOpen(true)
   }
+  // "Laga receptet" on the recipe's own page (src/cook.ts).
+  useEffect(() => {
+    setCookOpener((recipe, portions, method) => void startCook(recipe.id, portions, undefined, method, recipe))
+    return () => setCookOpener(null)
+  })
 
   /** Where a dish is in the week, for opening its sheet from laga-läget's home button. */
   const placementOf = (recipeId: string): Placement | null => {
@@ -409,21 +479,27 @@ export function App() {
   /** The home button: back to the dish's overview, the cooking still going. */
   const cookHome = () => {
     setCookOpen(false)
-    if (cooking && sheet?.recipeId !== cooking.recipeId) {
+    if (cooking && !inside && sheet?.recipeId !== cooking.recipeId) {
       setSheet({ recipeId: cooking.recipeId, current: placementOf(cooking.recipeId), suggested: null })
     }
   }
 
   // The phone's back button closes what is on top before it leaves the app.
+  const cookBack = useRef<(() => boolean) | null>(null)
   const backRef = useRef<() => void>(() => {})
   backRef.current = () => {
-    if (cookOpen) cookHome()
+    if (document.querySelector('[role=dialog], [role=alertdialog]')) return void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    if (scanning) return setScanning(false)
+    if (cookOpen) {
+      if (!cookBack.current?.()) cookHome()
+    }
     else if (editedExtra) setEditing(null)
+    else if (adding && sorts) setSorts(null)
     else if (adding) setAdding(false)
     else if (sheet) setSheet(null)
-    else if (showShop) setShowShop(false)
-    else if (showHome) setShowHome(false)
     else if (browse) setBrowse(null)
+    else if (inside) window.history.back()
+    else if (tab !== 'veckan') setTab('veckan')
     else void NativeApp.exitApp()
   }
   useEffect(() => {
@@ -436,17 +512,15 @@ export function App() {
   const pantry = stored?.ingredients ?? []
   const shelves = stored?.shelves ?? []
   const shopData = { pantry, shelves, notAtWillys: stored?.notAtWillys ?? [] }
-  const extras = applyExtraOps(knownExtras ?? stored?.extras ?? [], extraQueue)
+  const extras = stored?.extras ?? []
   const data = { pantry, shelves }
-  const versions = useMemo(() => new Map(stored?.images.map((i) => [i.file, i.version])), [stored])
-  const base = stored?.builtIn ? BUILT_IN_IMAGES : storedImages
-  const image = (file: string) => `${base}${file}?v=${versions.get(file) ?? ''}`
+  const image = pictureUrl
   const plannable = useMemo(
-    () => (stored?.recipes ?? []).filter((r) => !r.meta.archived && !r.tags.includes('frukost')),
+    () => (stored?.recipes ?? []).filter((r) => !r.meta.archived && !onBreakfastPage(r)),
     [stored],
   )
   const byId = useMemo(() => new Map((stored?.recipes ?? []).map((r) => [r.id, r])), [stored])
-  const planned = useMemo(() => applyOps(known ?? stored?.plan.entries ?? [], queue), [known, stored, queue])
+  const planned = stored?.plan.entries ?? NO_ENTRIES
   /** Each meal's entries by date; `entries` is the meal Veckan shows. */
   const byMeal = useMemo(
     (): Record<Meal, Map<string, PlanEntry>> => ({
@@ -464,12 +538,11 @@ export function App() {
   // "I kväll" is a dinner's; a lunch's days are the plain window.
   const tonight = tonightDate(now, new Set(byMeal.middag.keys()))
   const datesOf = (m: Meal) => (m === 'middag' && tonight ? [tonight, ...windowDays(now)] : windowDays(now))
-  const weekday = (date: string) => WEEKDAYS[fromIso(date).getDay()]!
   const weekDaysOf = (m: Meal): WeekDay[] =>
     datesOf(m).map((date) => ({
       date,
-      label: date === tonight && m === 'middag' ? 'I kväll' : date === today ? 'I dag' : date === tomorrow ? 'I morgon' : weekday(date).slice(0, 3),
-      sub: date === today || date === tomorrow || date === tonight ? `${weekday(date).toLowerCase()} ${dateLabel(date)}` : dateLabel(date),
+      label: date === tonight && m === 'middag' ? say('I kväll') : date === today ? say('I dag') : date === tomorrow ? say('I morgon') : shortDay(date),
+      sub: date === today || date === tomorrow || date === tonight ? `${weekdayIn(date)} ${dateLabel(date)}` : dateLabel(date),
     }))
   const weekDays = weekDaysOf(meal)
   const sheetDaysOf = (m: Meal): SheetDay[] =>
@@ -488,7 +561,7 @@ export function App() {
     const at = placementOfKey(key)
     if (at) {
       const entry = entryAt(at)
-      if (entry) change({ id: newId(), kind: 'put', entry: withShop(entry, !shopping(key)) })
+      if (entry) putDay(withShop(entry, !shopping(key)))
       return
     }
     const next = shopping(key) ? [...notShopping, key] : notShopping.filter((k) => k !== key)
@@ -505,7 +578,7 @@ export function App() {
         const recipe = entry && byId.get(entry.recipeId)
         const key = `${m === 'lunch' ? 'l' : 'd'}:${date}`
         return recipe && shopping(key)
-          ? [{ key, recipe: withSide(recipe, entry.side, data), portions: entry.portions ?? 1 }]
+          ? [{ key, recipe: withSide(recipe, entry.side, data), portions: entry.portions ?? usual }]
           : []
       }),
     ),
@@ -515,13 +588,20 @@ export function App() {
       return recipe && shopping(key) ? [{ key, recipe: withSide(recipe, c.side, data), portions: c.portions }] : []
     }),
   ]
-  const shoppingDays: ShoppingDay[] = ticked
-  const lines = shoppingList(shoppingDays, pantry)
-  const dishCount = shoppingDays.length
+  const lines = shoppingList(ticked, pantry, data.shelves)
 
-  const removeExtra = (itemId: string) => changeExtra({ id: newId(), kind: 'delete', itemId })
   const addExtra = (item: RecentExtra, amount: string | undefined) => {
-    changeExtra({ id: newId(), kind: 'put', item: { ...item, id: newId(), ...(amount ? { amount } : {}) } })
+    const there = extras.find((x) => sameExtra(x, item))
+    if (!there) putExtra({ ...item, id: newId(), ...(amount ? { amount } : {}) })
+    else {
+      // It is there once. Wanted again in the middle of the shop it comes back out of the basket.
+      if (amount && amount !== there.amount) putExtra({ ...there, amount })
+      if (basket.includes(extraKey(there))) {
+        const next = basket.filter((k) => k !== extraKey(there))
+        setBasket(next)
+        void saveBasket(next)
+      }
+    }
     const recent = withRecent(recentExtras, item)
     setRecentExtras(recent)
     void saveRecentExtras(recent)
@@ -532,7 +612,7 @@ export function App() {
     setEditing(null)
     if (name === extra.name && amount === extra.amount) return
     const { amount: _, ...rest } = extra
-    changeExtra({ id: newId(), kind: 'put', item: { ...rest, name, ...(amount ? { amount } : {}) } })
+    putExtra({ ...rest, name, ...(amount ? { amount } : {}) })
     if (name === extra.name) return
     // What is kept under the old name follows: the aisle in each store and the quick chip.
     const willys = renameAisle(ownAisles, extra.name, name)
@@ -545,33 +625,39 @@ export function App() {
     setRecentExtras(recent)
     void saveRecentExtras(recent)
   }
-  // Extras go straight to Handla; with no dish ticked there is nothing to check at home.
-  const startShopping = () => (dishCount > 0 ? setShowHome(true) : setShowShop(true))
+  // Extras skip Har hemma: they are only on the list because they are to be bought. One that a
+  // recipe needs too is one row with it (src/together.ts), while the recipe's part is to be bought.
+  const both = together(lines.filter((l) => !atHome(home, l)), extras, pantry, shelves)
+  const toBuy: ShopLine[] = [...both.lines, ...extraLines(both.alone, pantry)]
+  const listed = new Set(together(lines, extras, pantry, shelves).lines.filter((l) => l.joined).map((l) => l.key))
 
   /**
    * The trip is over: the basket and this trip's Har hemma exceptions go, and the dishes
    * shopped for are unticked so the next list does not buy them again — a day's on its plan
    * entry, so the PC sees it too. What was not in the basket was asked about ("Inte i
    * korgen", 2026-12-05): `keep` is what to buy another time. A kept extra stays; a kept
-   * recipe line becomes an extra with the amount the list showed; every other extra goes.
+   * recipe line becomes an extra with the amount the list showed; every other extra goes. A row
+   * that was both is one extra from then on, with what the row said.
    */
   const finishTrip = (keep: readonly ShopLine[]) => {
     const kept = new Set(keep.map((l) => l.key))
-    for (const x of extras) if (!kept.has(extraKey(x))) removeExtra(x.id)
+    const stays = new Set(keep.flatMap((l) => (l.joined ? [l.joined.extras[0]!.id] : [])))
+    for (const x of extras) if (!kept.has(extraKey(x)) && !stays.has(x.id)) removeExtra(x.id)
     for (const line of keep) {
       if (line.extra) continue
-      const amount = formatAmounts(line).slice(0, 40)
+      if (line.joined) {
+        const { extras: mine, amount, enough } = line.joined
+        if (!enough || mine.length > 1) putExtra({ ...mine[0]!, amount: amount.slice(0, 40) })
+        continue
+      }
+      const amount = formatBuy(line).slice(0, 40)
       const saved = pantry.some((p) => p.id === line.key)
-      changeExtra({
+      putExtra({
         id: newId(),
-        kind: 'put',
-        item: {
-          id: newId(),
-          name: line.name.slice(0, 120),
-          category: line.category.slice(0, 40),
-          ...(saved ? { pantryId: line.key } : {}),
-          ...(amount ? { amount } : {}),
-        },
+        name: line.name.slice(0, 120),
+        category: line.category.slice(0, 40),
+        ...(saved ? { pantryId: line.key } : {}),
+        ...(amount ? { amount } : {}),
       })
     }
     setBasket([])
@@ -582,13 +668,12 @@ export function App() {
     for (const t of ticked) {
       const at = placementOfKey(t.key)
       const entry = at ? entryAt(at) : undefined
-      if (entry) change({ id: newId(), kind: 'put', entry: withShop(entry, false) })
+      if (entry) putDay(withShop(entry, false))
     }
     const next = [...new Set([...notShopping, ...ticked.filter((t) => t.key.startsWith('r:')).map((t) => t.key)])]
     setNotShopping(next)
     void saveNotShopping(next)
-    setShowShop(false)
-    setShowHome(false)
+    setInShop(false)
   }
 
   /** Where each recipe already is, for the browser's card corner. */
@@ -596,11 +681,11 @@ export function App() {
   for (const m of MEALS) {
     for (const d of weekDaysOf(m)) {
       const entry = byMeal[m].get(d.date)
-      const label = m === 'lunch' ? `Lunch ${d.label.toLowerCase()}` : d.label
+      const label = m === 'lunch' ? say('Lunch {0}', dayIn(d.label)) : d.label
       if (entry) placedAt.set(entry.recipeId, [...(placedAt.get(entry.recipeId) ?? []), label])
     }
   }
-  for (const c of someday) placedAt.set(c.recipeId, [...(placedAt.get(c.recipeId) ?? []), 'Någon dag'])
+  for (const c of someday) placedAt.set(c.recipeId, [...(placedAt.get(c.recipeId) ?? []), say('Någon dag')])
 
   const takenBy: Record<Meal, Map<string, string>> = {
     middag: new Map([...byMeal.middag].map(([date, e]) => [date, e.title])),
@@ -616,7 +701,7 @@ export function App() {
     if (to === 'someday' && shopped && shopping(`r:${recipeId}`)) toggleShop(`r:${recipeId}`)
     let nextSomeday = someday
     if (from && from !== 'someday' && (to === 'someday' || to.date !== from.date || to.meal !== from.meal)) {
-      change(deleteOp(newId(), from.date, from.meal))
+      clearDay(from)
     }
     if (from === 'someday' && to !== 'someday') nextSomeday = nextSomeday.filter((c) => c.recipeId !== recipeId)
     if (to === 'someday') {
@@ -629,246 +714,303 @@ export function App() {
         date: to.date,
         recipeId,
         title: recipe.title,
-        ...(portions !== 1 ? { portions } : {}),
+        portions,
         ...(side ? { side } : {}),
         ...(shopped ? { shop: false as const } : {}),
       }
-      change({ id: newId(), kind: 'put', entry: withMeal(entry, to.meal) })
+      putDay(withMeal(entry, to.meal))
     }
     if (nextSomeday !== someday) setSomedayList(nextSomeday)
   }
 
   const remove = (recipeId: string, from: Placement) => {
     if (from === 'someday') setSomedayList(someday.filter((c) => c.recipeId !== recipeId))
-    else change(deleteOp(newId(), from.date, from.meal))
+    else clearDay(from)
   }
 
   const sheetRecipe = sheet ? byId.get(sheet.recipeId) : undefined
   const sheetStart = (() => {
-    if (!sheet) return { portions: 1, side: undefined }
+    if (!sheet) return { portions: usual, side: undefined }
     const from = sheet.current
     if (from === 'someday') {
       const c = someday.find((x) => x.recipeId === sheet.recipeId)
-      return { portions: c?.portions ?? 1, side: c?.side }
+      return { portions: c?.portions ?? usual, side: c?.side }
     }
     if (from) {
       const e = entryAt(from)
-      return { portions: e?.portions ?? 1, side: e?.side }
+      return { portions: e?.portions ?? usual, side: e?.side }
     }
-    return { portions: 1, side: undefined }
+    return { portions: usualPortions(sheetRecipe), side: undefined }
   })()
-  const pending = queue.length + extraQueue.length
-  const cookingRecipe = cooking ? byId.get(cooking.recipeId) : undefined
+  const cookingRecipe = cooking ? (cookAs?.id === cooking.recipeId ? cookAs : byId.get(cooking.recipeId)) : undefined
+  /** As many as Laga-läget shows: they follow what the dish is eaten with. */
+  const stepCount = (recipe: Recipe, c: Cooking): number =>
+    cookPages(cookSteps(withSide(recipe, c.side, data), c.method ?? 'ugn', data)).length
+
+  const half = (on: boolean) => `min-h-12 px-2 py-2 font-sans text-[1rem] ${on ? 'bg-ink text-paper' : 'text-ink'}`
+  const syncState =
+    progress && progress.total > 0
+      ? say('Bilder {0} av {1}', progress.done, progress.total)
+      : updating
+        ? <Working>{say('Synkar…')}</Working>
+        : !link
+          ? `${say('Har du Receptbanken på datorn också, så håller de varandra uppdaterade hemma på wifi.')}${first ? ` ${say('Du kan också använda appen helt för sig.')}` : ''}`
+          : stored && synced
+            ? say('Synkad {0}', fetchedLabel(synced))
+            : say('Inget hämtat än. Tryck Synka hemma på wifi.')
+  /** The link to the computer: under Mer, and on Veckan until there is something to show there. */
+  const syncBox = loaded && (
+    <div className="mt-6 bg-sunk px-4 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 font-sans">
+          <p className="text-[1.05rem] font-semibold text-ink">{link ? say('Kopplad till datorn') : say('Inte kopplad till någon dator')}</p>
+          <p className="mt-0.5 text-[0.9rem] text-ink-soft">
+            {syncState}
+            {pending && !updating && say('. Dina ändringar väntar på datorn.')}
+          </p>
+        </div>
+        {link && (
+          <button type="button" onClick={() => void sync(true)} disabled={updating} className="min-h-12 shrink-0 border border-ink px-5 font-sans text-[1rem] text-ink disabled:opacity-40">
+            {say('Synka')}
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-3 font-sans text-[0.95rem] break-words whitespace-pre-wrap text-accent">{error}</p>}
+      {!link && (
+        <button type="button" onClick={() => setScanning(true)} className="mt-4 min-h-12 w-full bg-ink px-4 font-sans text-[1rem] text-paper">
+          {say('Koppla till datorn')}
+        </button>
+      )}
+    </div>
+  )
+  const appBox = (newApp || installNote) && (
+    <div className="mt-4 border border-accent bg-accent-soft px-3 py-2.5">
+      {newApp && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-sans text-[0.95rem] text-ink">{say('Ny version av appen finns.')}</span>
+          <button type="button" onClick={runInstall} disabled={installing} className="min-h-11 shrink-0 bg-accent px-4 font-sans text-[0.95rem] text-paper disabled:opacity-50">
+            {installing ? <Working>{say('Hämtar…')}</Working> : say('Installera')}
+          </button>
+        </div>
+      )}
+      {installNote && <p className="mt-1 font-sans text-[0.9rem] break-words text-ink-soft">{installNote}</p>}
+    </div>
+  )
+
+  if (loaded && first && !link) {
+    return (
+      <div data-scroller className="pt-safe pb-safe program h-dvh overflow-y-auto">
+        <FirstRun before={<div className="mb-8">{syncBox}</div>} onDone={begun} />
+        <AskHost />
+        {scanning && <ScanCode onCode={onCode} onClose={() => setScanning(false)} />}
+      </div>
+    )
+  }
 
   return (
     <>
-      <main className="pt-safe px-4 pb-28">
-        <header className="flex items-center justify-between gap-3 pt-4">
-          <h1 className="wonk font-display text-[1.9rem] leading-none font-semibold text-ink">Veckan</h1>
-          {(!stored?.builtIn || connecting) && (
-            <button
-              type="button"
-              onClick={runUpdate}
-              disabled={updating || (connecting && address.trim() === '')}
-              className="border border-ink px-3 py-2 font-sans text-[0.8rem] text-ink disabled:opacity-40"
-            >
-              Uppdatera
-            </button>
+      <div className="flex h-dvh flex-col">
+        <div className="min-h-0 flex-1">
+          {inside && (
+            <section aria-label={say('Sida')} className="flex h-full flex-col">
+              <header className="pt-safe shrink-0 border-b border-ink px-4">
+                <button type="button" onClick={() => window.history.back()} className="flex h-14 items-center gap-2 pr-4 font-sans text-[1.15rem] text-ink">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 5l-7 7 7 7" />
+                  </svg>
+                  {say('Tillbaka')}
+                </button>
+              </header>
+              <div data-scroller className="program min-h-0 flex-1 overflow-y-auto">
+                {stored && <View route={route} />}
+              </div>
+            </section>
           )}
-        </header>
-        <p className="mt-2 font-sans text-[0.78rem] text-ink-faint">
-          {updating
-            ? progress && progress.total > 0
-              ? `Bilder ${progress.done} av ${progress.total}`
-              : 'Hämtar…'
-            : stored?.builtIn
-              ? `Recept och varor från ${fetchedLabel(stored.fetchedAt)}`
-              : stored
-              ? `Hämtat ${fetchedLabel(stored.fetchedAt)}`
-              : loaded && 'Inget hämtat än. Tryck Uppdatera hemma på wifi.'}
-          {pending > 0 && ` · ${pending} ${pending === 1 ? 'ändring' : 'ändringar'} väntar på datorn`}
-        </p>
-        {error && <p className="mt-1 font-sans text-[0.8rem] break-words whitespace-pre-wrap text-accent">{error}</p>}
-        {newApp && (
-          <div className="mt-3 flex items-center justify-between gap-3 border border-accent bg-accent-soft px-3 py-2.5">
-            <span className="font-sans text-[0.85rem] text-ink">Ny version av appen finns.</span>
-            <button
-              type="button"
-              onClick={runInstall}
-              disabled={installing}
-              className="shrink-0 bg-accent px-3 py-2 font-sans text-[0.8rem] text-paper disabled:opacity-50"
-            >
-              {installing ? 'Hämtar…' : 'Installera'}
-            </button>
-          </div>
-        )}
-        {installNote && <p className="mt-1 font-sans text-[0.8rem] break-words text-ink-soft">{installNote}</p>}
-        {cooking && cookingRecipe && (
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-teal px-4 py-3 text-paper">
-            <span className="min-w-0 font-sans text-[1.05rem] leading-tight">
-              Du lagar {cookingRecipe.title}
-              <span className="block text-[0.9rem] opacity-85">
-                {cooking.page === 0 ? 'Ta fram' : `Steg ${cooking.page} av ${cookSteps(cookingRecipe, cooking.method).length}`}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setCookOpen(true)}
-              className="h-12 shrink-0 rounded-xl bg-paper px-4 font-sans text-[1rem] font-semibold text-teal"
-            >
-              Fortsätt
-            </button>
-          </div>
-        )}
-        {(error || !stored || connecting) && loaded && (
-          <label className="mt-3 block font-sans text-[0.75rem] text-ink-soft">
-            Datorns adress
-            <input
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              inputMode="url"
-              placeholder="t.ex. 192.168.0.10:8274"
-              className="mt-1 block w-full border border-ink-faint bg-raised px-3 py-2 font-sans text-[1rem] text-ink"
-            />
-          </label>
-        )}
+          <Page shown={!inside && tab === 'veckan'} label={say('Veckan')}>
+            <h1 className={PAGE_TITLE}>{say('Veckan')}</h1>
+            {appBox}
+            {cooking && cookingRecipe && (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-teal px-4 py-3 text-paper">
+                <span className="min-w-0 font-sans text-[1.05rem] leading-tight">
+                  {say('Du lagar {0}', cookingRecipe.title)}
+                  <span className="block text-[0.9rem] opacity-85">
+                    {cooking.page === 0 ? say('Ta fram') : say('Steg {0} av {1}', cooking.page, stepCount(cookingRecipe, cooking))}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCookOpen(true)}
+                  className="h-12 shrink-0 rounded-xl bg-paper px-4 font-sans text-[1rem] font-semibold text-teal"
+                >
+                  {say('Fortsätt')}
+                </button>
+              </div>
+            )}
+            {!stored && syncBox}
+            {stored && (
+              <div className="mt-4">
+                <WeekView
+                  meal={meal}
+                  onMeal={setMeal}
+                  days={weekDays}
+                  entries={entries}
+                  someday={someday}
+                  byId={byId}
+                  image={image}
+                  sideNote={(side) => sideNote(side, data)}
+                  sideTitle={(recipe, side) => withSide(recipe, side, data).title}
+                  shopping={shopping}
+                  onToggleShop={toggleShop}
+                  onOpenDay={(date) =>
+                    setSheet({ recipeId: entries.get(date)!.recipeId, current: { date, meal }, suggested: null })
+                  }
+                  onPickDay={(date) => setBrowse({ target: date })}
+                  onOpenSomeday={(recipeId) => setSheet({ recipeId, current: 'someday', suggested: null })}
+                  onAdd={() => setTab('recept')}
+                />
+              </div>
+            )}
+          </Page>
 
-        {stored && (
-          <div className="mt-4">
-            <WeekView
-              meal={meal}
-              onMeal={setMeal}
-              days={weekDays}
-              entries={entries}
-              someday={someday}
-              extras={extras}
-              byId={byId}
+          <Page shown={!inside && tab === 'recept'} label={say('Recept')}>
+            <RecipeBrowser
+              recipes={plannable}
+              pantry={pantry}
+              forDay={false}
               image={image}
-              sideNote={(side) => sideNote(side, data)}
-              sideTitle={(recipe, side) => withSide(recipe, side, data).title}
-              shopping={shopping}
-              onToggleShop={toggleShop}
-              onOpenDay={(date) =>
-                setSheet({ recipeId: entries.get(date)!.recipeId, current: { date, meal }, suggested: null })
+              title={say('Recept')}
+              placedAt={placedAt}
+              lunchFirst={false}
+              onOpen={(recipeId) => setSheet({ recipeId, current: null, suggested: null })}
+              above={
+                <a href={FIND_HREF} className="mt-3 flex min-h-12 items-center justify-center bg-ink px-4 font-sans text-[1.05rem] font-semibold text-paper">
+                  {say('Nytt recept')}
+                </a>
               }
-              onPickDay={(date) => setBrowse({ target: date })}
-              onOpenSomeday={(recipeId) => setSheet({ recipeId, current: 'someday', suggested: null })}
-              onAdd={() => setBrowse({ target: null })}
-              onAddItem={() => setAdding(true)}
-              onEditItem={setEditing}
-              onRemoveItem={removeExtra}
             />
-          </div>
-        )}
-        {stored?.builtIn && !connecting && (
-          <button
-            type="button"
-            onClick={() => {
-              setConnecting(true)
-              window.scrollTo({ top: 0 })
-            }}
-            className="mt-8 block w-full text-center font-sans text-[0.8rem] text-ink-soft underline"
-          >
-            Har du en egen receptbank på datorn? Koppla appen till den
-          </button>
-        )}
-        {version !== null && (
-          <p className="numerals mt-8 text-center font-sans text-[0.7rem] text-ink-faint">Appversion {version}</p>
-        )}
-      </main>
+          </Page>
 
-      {stored && (
-        <button
-          type="button"
-          onClick={startShopping}
-          disabled={dishCount === 0 && extras.length === 0}
-          className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-ink bg-ink text-paper disabled:opacity-60"
-        >
-          <span className="flex items-center justify-between px-4 py-3.5 font-sans text-[0.95rem]">
-            <span>
-              {dishCount === 0 && extras.length === 0
-                ? 'Inget att handla till'
-                : `${dishCount > 0 ? 'Har hemma' : 'Handla'} · ` +
-                  [
-                    dishCount > 0 ? `${dishCount} ${dishCount === 1 ? 'rätt' : 'rätter'}` : null,
-                    extras.length > 0 ? `${extras.length} ${extras.length === 1 ? 'vara' : 'varor'}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-            </span>
-            <span aria-hidden="true">›</span>
-          </span>
-        </button>
-      )}
+          <Page shown={!inside && tab === 'handla'} label={say('Handla')}>
+            <div className="flex min-h-12 items-center justify-between gap-3">
+              <h1 className={PAGE_TITLE}>{say('Handla')}</h1>
+              {inShop && (
+                <ShopPicker
+                  shop={shop}
+                  image={image}
+                  onShop={(next) => {
+                    setShop(next)
+                    void saveShop(next)
+                  }}
+                />
+              )}
+            </div>
+            <div className="mt-4 grid grid-cols-2 border border-ink" role="tablist" aria-label={say('Hemma eller i butiken')}>
+              <button type="button" role="tab" aria-selected={!inShop} onClick={() => setInShop(false)} className={half(!inShop)}>
+                {say('Har hemma')}
+              </button>
+              <button type="button" role="tab" aria-selected={inShop} onClick={() => setInShop(true)} className={half(inShop)}>
+                {say('I butiken')}
+              </button>
+            </div>
+            {!inShop && (
+              <>
+                <HomeList
+                  lines={lines}
+                  pantry={pantry}
+                  home={home}
+                  image={image}
+                  shopsOf={(line) => shopsOf(line, shopData)}
+                  listed={(line) => listed.has(line.key)}
+                  onHome={(next) => {
+                    setHome(next)
+                    void saveHome(next)
+                  }}
+                />
+                <ExtraList
+                  extras={extras}
+                  pantry={pantry}
+                  image={image}
+                  shopsOf={(line) => shopsOf(line, shopData)}
+                  onAdd={() => setAdding(true)}
+                  onEdit={setEditing}
+                  onRemove={removeExtra}
+                />
+              </>
+            )}
+            {/* Only while it is looked at: it keeps the screen on. */}
+            {inShop && tab === 'handla' && !inside && (
+              <ShopList
+                lines={toBuy}
+                pantry={pantry}
+                shop={shop}
+                shopsOf={(line) => shopsOf(line, shopData)}
+                aisles={aislesFor(shop, stored?.aisles ?? null, stored?.citygrossAisles ?? null)}
+                ownAisles={shop === 'citygross' ? ownAislesCitygross : ownAisles}
+                basket={basket}
+                image={image}
+                onBasket={(next) => {
+                  setBasket(next)
+                  void saveBasket(next)
+                }}
+                onAisle={(key, aisle) => {
+                  if (shop === 'citygross') {
+                    const next = { ...ownAislesCitygross, [key]: aisle }
+                    setOwnAislesCitygross(next)
+                    void saveOwnAislesCitygross(next)
+                  } else {
+                    const next = { ...ownAisles, [key]: aisle }
+                    setOwnAisles(next)
+                    void saveOwnAisles(next)
+                  }
+                }}
+                onAdd={() => setAdding(true)}
+                onEdit={(key) => setEditing(extras.find((x) => extraKey(x) === key)?.id ?? null)}
+                onDone={finishTrip}
+              />
+            )}
+          </Page>
+
+          <section hidden={inside || tab !== 'frukost'} aria-label={say('Frukost')} className="pt-safe program h-full overflow-y-auto">
+            {stored && <View route={BREAKFAST} />}
+          </section>
+
+          <Page shown={!inside && tab === 'mer'} label={say('Mer')}>
+            <h1 className={PAGE_TITLE}>{say('Mer')}</h1>
+            {appBox}
+            {stored && <More />}
+            {syncBox}
+            {link && (
+              <button type="button" onClick={() => setScanning(true)} className="mt-4 block min-h-12 w-full text-center font-sans text-[0.95rem] text-ink-soft underline underline-offset-4">
+                {say('Koppla till en annan dator')}
+              </button>
+            )}
+            {version !== null && <p className="numerals mt-6 text-center font-sans text-[0.85rem] text-ink-soft">{say('Appversion {0}', version)}</p>}
+          </Page>
+        </div>
+        {route.name !== 'ai' && <AiBar />}
+        <Menu
+          tab={tab}
+          onTab={(next) => (next === tab && !inside ? toTop() : setTab(next))}
+          toBuy={toBuy.filter((l) => !inBasket(l, basket)).length}
+          news={newApp !== null || (error !== null && link !== null)}
+        />
+      </div>
+
+      <ChangeHost />
+      <AskHost />
+      {scanning && <ScanCode onCode={onCode} onClose={() => setScanning(false)} />}
 
       {browse && (
         <RecipeBrowser
           recipes={plannable}
+          pantry={pantry}
+          forDay
           image={image}
-          title={
-            browse.target
-              ? `Välj ${meal === 'lunch' ? 'lunch' : 'rätt'} till ${weekday(browse.target).toLowerCase()} ${dateLabel(browse.target)}`
-              : 'Lägg till recept'
-          }
+          title={say('Välj {0} till {1} {2}', meal === 'lunch' ? say('lunch') : say('rätt'), weekdayIn(browse.target), dateLabel(browse.target))}
           placedAt={placedAt}
           lunchFirst={meal === 'lunch'}
-          onOpen={(recipeId) =>
-            setSheet({ recipeId, current: null, suggested: browse.target ? { date: browse.target, meal } : null })
-          }
+          onOpen={(recipeId) => setSheet({ recipeId, current: null, suggested: { date: browse.target, meal } })}
           onClose={() => setBrowse(null)}
-        />
-      )}
-
-      {showHome && (
-        <HomeList
-          lines={lines}
-          pantry={pantry}
-          home={home}
-          image={image}
-          shopsOf={(line) => shopsOf(line, shopData)}
-          extraCount={extras.length}
-          onHome={(next) => {
-            setHome(next)
-            void saveHome(next)
-          }}
-          onShop={() => setShowShop(true)}
-          onClose={() => setShowHome(false)}
-        />
-      )}
-
-      {showShop && (
-        <ShopList
-          lines={[...lines.filter((l) => !atHome(home, l)), ...extraLines(extras, pantry)]}
-          pantry={pantry}
-          shop={shop}
-          shopsOf={(line) => shopsOf(line, shopData)}
-          onShop={(next) => {
-            setShop(next)
-            void saveShop(next)
-          }}
-          aisles={aislesFor(shop, stored?.aisles ?? null, stored?.citygrossAisles ?? null)}
-          ownAisles={shop === 'citygross' ? ownAislesCitygross : ownAisles}
-          basket={basket}
-          image={image}
-          onBasket={(next) => {
-            setBasket(next)
-            void saveBasket(next)
-          }}
-          onAisle={(key, aisle) => {
-            if (shop === 'citygross') {
-              const next = { ...ownAislesCitygross, [key]: aisle }
-              setOwnAislesCitygross(next)
-              void saveOwnAislesCitygross(next)
-            } else {
-              const next = { ...ownAisles, [key]: aisle }
-              setOwnAisles(next)
-              void saveOwnAisles(next)
-            }
-          }}
-          onAdd={() => setAdding(true)}
-          onEdit={(key) => setEditing(extras.find((x) => extraKey(x) === key)?.id ?? null)}
-          onDone={finishTrip}
-          onClose={() => setShowShop(false)}
         />
       )}
 
@@ -878,7 +1020,9 @@ export function App() {
           shelves={shelves}
           goods={stored?.goods ?? []}
           recent={recentExtras}
-          image={image}
+          extras={extras}
+          sorts={sorts}
+          onSorts={setSorts}
           onAdd={addExtra}
           onClose={() => setAdding(false)}
         />
@@ -917,9 +1061,14 @@ export function App() {
             setSheet(null)
           }}
           onClose={() => setSheet(null)}
+          onEdit={() => {
+            setSheet(null)
+            setBrowse(null)
+            window.location.hash = recipeHref(sheet.recipeId)
+          }}
           cooking={
             cooking && cooking.recipeId === sheet.recipeId
-              ? { page: cooking.page, steps: cookSteps(sheetRecipe, cooking.method).length }
+              ? { page: cooking.page, steps: stepCount(sheetRecipe, cooking) }
               : null
           }
           onCook={(portions, side, method) => startCook(sheet.recipeId, portions, side, method)}
@@ -937,6 +1086,8 @@ export function App() {
           onChange={setCooking}
           onHome={cookHome}
           onDone={endCooking}
+          back={cookBack}
+          kit={phoneKit}
         />
       )}
     </>

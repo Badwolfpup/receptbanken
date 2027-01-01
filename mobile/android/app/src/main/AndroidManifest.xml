@@ -25,6 +25,9 @@
 
         </activity>
 
+        <!-- Laga-läget's timers: the buttons on their notifications, and the time running out. -->
+        <receiver android:name=".TimerReceiver" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -39,8 +42,18 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The QR code that connects the phone to the desktop program; asked for then. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The phone's own unlock before the AI's limit is raised (SecretPlugin). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- The app updates itself: a newer APK from the PC is handed to the installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- The backup file in Dokument; newer phones let an app put its own files there without asking. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- Laga-läget's timers ring on time: exact alarms, granted without a settings page (Android 13+). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- The timers' notifications: Android asks the first time one is started. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

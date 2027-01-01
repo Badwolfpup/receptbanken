@@ -77,7 +77,7 @@ function targets(): { code: string; name: string; shelves: string[] }[] {
       const id = String(numericId(p.code))
       const known = byId.get(id)
       if (known) known.shelves.push(shelf.id)
-      else byId.set(id, { code: p.code, name: [p.name, p.brand].filter(Boolean).join(' ') || p.code, shelves: [shelf.id] })
+      else byId.set(id, { code: p.code, name: p.name || p.code, shelves: [shelf.id] })
     }
   }
   for (const ing of loadPantry()) {

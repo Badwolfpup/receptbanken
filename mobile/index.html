@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Receptbanken</title>
+    <!-- The chosen light/dark mode, set before the page draws (src/theme.ts). -->
+    <script>
+      try {
+        var t = localStorage.getItem("receptbanken-tema")
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

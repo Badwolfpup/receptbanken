@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { lockScroll } from '../scrollLock.ts'
 import { formatKcal } from '../format.ts'
+import { locale, say, word } from '../language.ts'
+import { Working } from './Working.tsx'
 
 /**
  * The product picker: an overlay of cards to choose a bread, a topping, a
@@ -19,7 +21,9 @@ export type PickerOption = {
   name: string
   /** Brand and pack size, or anything else worth a second line. */
   detail?: string
-  image: { src: string; packshot: boolean } | null
+  /** Other words it is found by, not shown. */
+  also?: string
+  image: string | null
   kcal: number | null
   /** What the kcal figure is for: "per st", "per dl", "per macka". */
   per: string
@@ -31,8 +35,6 @@ export type PickerOption = {
   disabled?: string
   /** A second, quieter line under the kcal, e.g. "styckvikt anges när du väljer". */
   hint?: string
-  /** "19,90 kr · 19,90 kr/kg", and the date Willys showed it (prices move weekly). */
-  price?: { text: string; date?: string }
   /** Which of the picker's `tabs` the option is under. */
   tab?: string
   /** The user's store, when it does not sell this (data/butik.json): hidden until asked for. */
@@ -95,6 +97,8 @@ export function ProductPicker({
     () => (everywhere ? inTab : inTab.filter((o) => !o.elsewhere || isSelected(selected, o.id))),
     [inTab, everywhere, selected],
   )
+  // A new bank has no pictures of goods: rather none than a wall of empty squares.
+  const pictures = useMemo(() => all.some((o) => o.image), [all])
   const [query, setQuery] = useState('')
   const [chips, setChips] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState<string | null>(null)
@@ -106,7 +110,7 @@ export function ProductPicker({
     setBusy(id)
     setError(null)
     result
-      .catch((e: Error) => setError(`Det gick inte: ${e.message}`))
+      .catch((e: Error) => setError(say('Det gick inte: {0}', e.message)))
       .finally(() => setBusy(null))
   }
   const searchRef = useRef<HTMLInputElement>(null)
@@ -138,14 +142,14 @@ export function ProductPicker({
     // past the commonest sixteen the row stops helping and the search box is quicker.
     return [...counts.entries()]
       .filter(([, n]) => n > 1 && n < options.length)
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv'))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], locale()))
       .slice(0, 16)
       .map(([t]) => t)
   }, [options])
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const visible = options.filter((o) => {
-    const text = `${o.name} ${o.detail ?? ''} ${(o.tags ?? []).join(' ')} ${(o.lines ?? []).join(' ')}`.toLowerCase()
+    const text = `${o.name} ${o.detail ?? ''} ${(o.tags ?? []).flatMap((t) => [t, word(t, 1)]).join(' ')} ${(o.lines ?? []).join(' ')} ${o.also ?? ''}`.toLowerCase()
     return words.every((w) => text.includes(w)) && [...chips].every((c) => o.tags?.includes(c))
   })
 
@@ -186,7 +190,7 @@ export function ProductPicker({
               onClick={onClose}
               className="rounded-full bg-accent-soft px-4 py-1.5 font-sans text-[0.95rem] font-semibold text-ink hover:bg-salvia/50"
             >
-              {multi ? 'Klar' : 'Stäng'}
+              {multi ? say('Klar') : say('Stäng')}
             </button>
           </div>
           {tabs && (
@@ -217,7 +221,7 @@ export function ProductPicker({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Sök…"
+              placeholder={say('Sök…')}
               className="mt-3 w-full rounded-[14px] bg-raised px-4 py-2.5 font-sans text-[1rem] text-ink shadow-[0_0_0_1px_var(--rule)] placeholder:text-ink-faint focus:shadow-[0_0_0_2px_var(--accent)] focus:outline-none"
             />
           )}
@@ -233,7 +237,7 @@ export function ProductPicker({
                     chips.has(tag) ? 'bg-accent text-paper' : 'bg-accent-soft text-ink hover:bg-salvia/50'
                   }`}
                 >
-                  {tag}
+                  {word(tag)}
                 </button>
               ))}
             </div>
@@ -253,7 +257,7 @@ export function ProductPicker({
               {none.label}
             </button>
           )}
-          {visible.length === 0 && <p className="font-sans text-[0.9rem] text-ink-faint">Inget matchar.</p>}
+          {visible.length === 0 && <p className="font-sans text-[0.9rem] text-ink-faint">{say('Inget matchar.')}</p>}
           {sections.map((section) => (
             <section key={section.title} className="mb-6 last:mb-0">
               {section.title && (
@@ -265,6 +269,7 @@ export function ProductPicker({
                 {section.items.map((o) => (
                   <li key={o.id} className="relative">
                     <OptionCard
+                      picture={pictures}
                       option={o}
                       selected={isSelected(selected, o.id)}
                       busy={busy === o.id}
@@ -276,10 +281,10 @@ export function ProductPicker({
                       <button
                         type="button"
                         onClick={() => onPreview(o.id)}
-                        aria-label={`Visa ${o.name}`}
+                        aria-label={say('Visa {0}', o.name)}
                         className="absolute right-2.5 bottom-2.5 rounded-full border border-rule bg-paper px-2.5 py-0.5 font-sans text-[0.85rem] text-ink-soft hover:border-accent hover:text-accent"
                       >
-                        Visa
+                        {say('Visa')}
                       </button>
                     )}
                   </li>
@@ -293,7 +298,7 @@ export function ProductPicker({
               onClick={() => setEverywhere(true)}
               className="mt-4 font-sans text-[0.85rem] text-ink-soft underline decoration-from-font underline-offset-4 hover:text-accent"
             >
-              Visa även {elsewhere.length} som {elsewhere[0]!.elsewhere} inte har
+              {say('Visa även {0} som {1} inte har', elsewhere.length, elsewhere[0]!.elsewhere)}
             </button>
           )}
         </div>
@@ -304,12 +309,14 @@ export function ProductPicker({
 
 function OptionCard({
   option,
+  picture,
   selected,
   busy,
   onSelect,
   roomForPreview,
 }: {
   option: PickerOption
+  picture: boolean
   selected: boolean
   busy: boolean
   onSelect: () => void
@@ -326,37 +333,29 @@ function OptionCard({
         selected ? 'shadow-[0_0_0_2px_var(--accent)]' : 'shadow-[0_0_0_1px_var(--rule)] hover:shadow-[0_0_0_1.5px_var(--accent)]'
       }`}
     >
-      <Thumb image={option.image} alt={option.name} />
+      {picture && <Thumb image={option.image} alt={option.name} />}
       <p
         title={option.name}
-        className="mt-2 line-clamp-2 min-h-[2lh] font-sans text-[0.85rem] leading-snug font-medium text-ink group-hover:text-accent"
+        className={`${picture ? 'mt-2 min-h-[2lh]' : 'mt-0.5'} line-clamp-2 font-sans text-[0.85rem] leading-snug font-medium text-ink group-hover:text-accent`}
       >
         {option.name}
       </p>
       {option.detail && <p className="mt-0.5 truncate font-sans text-[0.8rem] text-ink-faint">{option.detail}</p>}
       <p className="mt-1 font-sans text-[0.85rem] text-ink-soft">
         {busy ? (
-          'Sparar…'
+          <Working>{say('Sparar…')}</Working>
         ) : option.disabled ? (
           option.disabled
         ) : option.kcal === null ? (
-          'kcal okänt'
+          say('kcal okänt')
         ) : (
           <>
-            <span className="numerals font-semibold text-ink">{formatKcal(option.kcal)}</span> kcal {option.per}
+            <span className="numerals font-semibold text-ink">{formatKcal(option.kcal)}</span>{say(' kcal {0}', option.per)}
           </>
         )}
       </p>
-      {option.price && (
-        <p
-          className="numerals mt-0.5 font-sans text-[0.8rem] text-ink-faint"
-          title={option.price.date ? `Willys pris ${option.price.date}` : undefined}
-        >
-          {option.price.text}
-        </p>
-      )}
       {option.hint && !busy && <p className="mt-0.5 font-sans text-[0.8rem] text-ink-faint">{option.hint}</p>}
-      {option.elsewhere && <p className="mt-0.5 font-sans text-[0.8rem] text-ochre">Inte på {option.elsewhere}</p>}
+      {option.elsewhere && <p className="mt-0.5 font-sans text-[0.8rem] text-ochre">{say('Inte på {0}', option.elsewhere)}</p>}
       {option.lines && option.lines.length > 0 && (
         <ul className="mt-2 space-y-0.5 border-t border-rule pt-2 font-sans text-[0.8rem] leading-snug text-ink-soft">
           {option.lines.map((line) => (
@@ -368,31 +367,20 @@ function OptionCard({
   )
 }
 
-/** Packshots sit on white, contained; photos fill the square; no picture is an empty square. */
+/** The picture fills the square; none is an empty square. */
 export function Thumb({
   image,
   alt,
   className = '',
-  title,
 }: {
   image: PickerOption['image']
   alt: string
   className?: string
-  /** Hover text, e.g. "Exempelbild" on a table ingredient wearing a Willys packshot. */
-  title?: string
 }) {
   return (
-    <div
-      title={title}
-      className={`relative aspect-square overflow-hidden rounded-[12px] ${image?.packshot ? 'bg-white' : 'bg-sunk'} ${className}`}
-    >
+    <div data-thumb className={`relative aspect-square overflow-hidden rounded-[12px] bg-sunk ${className}`}>
       {image && (
-        <img
-          src={image.src}
-          alt={alt}
-          loading="lazy"
-          className={`h-full w-full ${image.packshot ? 'object-contain p-1' : 'object-cover'}`}
-        />
+        <img src={image} alt={alt} loading="lazy" className="h-full w-full object-cover" />
       )}
     </div>
   )

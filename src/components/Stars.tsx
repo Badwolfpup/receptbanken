@@ -1,3 +1,5 @@
+import { say } from '../language.ts'
+
 type Props = {
   /** 1–5, or null for "not rated yet". */
   rating: number | null
@@ -16,7 +18,7 @@ const STARS = [1, 2, 3, 4, 5] as const
  */
 export function Stars({ rating, onChange, disabled = false, size = 'sm' }: Props) {
   const glyph = size === 'lg' ? 'text-[1.4rem]' : 'text-[0.85rem]'
-  const label = rating === null ? 'Inte betygsatt' : `${rating} av 5`
+  const label = rating === null ? say('Inte betygsatt') : say('{0} av 5', rating)
 
   return (
     <span className="inline-flex items-center gap-2" role={onChange ? 'radiogroup' : undefined}>
@@ -37,7 +39,7 @@ export function Stars({ rating, onChange, disabled = false, size = 'sm' }: Props
               type="button"
               role="radio"
               aria-checked={rating === n}
-              aria-label={`${n} av 5`}
+              aria-label={say('{0} av 5', n)}
               disabled={disabled}
               onClick={() => onChange(rating === n ? null : n)}
               className={`${className} px-0.5 transition-colors hover:text-ochre disabled:opacity-50`}

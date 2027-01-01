@@ -1,5 +1,10 @@
+import { CopyText } from './ConnectAi.tsx'
+import { EmptyBox } from './EmptyBox.tsx'
+import { isSorted, sourceKey } from '../servingBase.ts'
+import { amountParts, amountText } from '../amounts.ts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ingredientImage, loadFrukost, loadShelves, promoteProduct, saveFrukost, saveRecipe, type FrukostSlot } from '../api.ts'
+import { goodsPicture } from '../pictures.ts'
+import { loadFrukost, loadShelves, promoteProduct, saveFrukost, saveRecipe, type FrukostSlot } from '../api.ts'
 import { ProductPicker, Thumb, type PickerOption } from './ProductPicker.tsx'
 import type {
   BreakfastConfig,
@@ -15,18 +20,17 @@ import { scaleToGrams } from '../schema.ts'
 import {
   entryFor,
   goesLast,
-  imageTitle,
   lastToBottom,
   parseShelfId,
-  promptPieceGrams,
   replacementOptions,
   savedOption,
-  savedTags,
+  onShelf,
   shelfOptions,
   shelvesFor,
   withProduct,
   type ShelfOption,
 } from '../pickerOptions.ts'
+import { askPieceGrams } from '../ask.ts'
 import { formatAmount, formatKcal, formatQuantity } from '../format.ts'
 import { recipeHref } from '../routing.ts'
 import {
@@ -38,6 +42,8 @@ import {
   totalKcal,
   type PricedRow,
 } from '../breakfast.ts'
+import { inSentence, parseNumber, say } from '../language.ts'
+import { Working } from './Working.tsx'
 
 type Props = {
   /** Recipes tagged "frukost" — the scalable ones, like havregrynsgröt. */
@@ -52,13 +58,13 @@ type Props = {
 type Tab = 'recept' | 'smorgas' | 'oats' | 'chia' | 'fil' | 'agg' | 'smoothie'
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'recept', label: 'Gröt' },
-  { id: 'smorgas', label: 'Smörgås' },
-  { id: 'oats', label: 'Overnight oats' },
-  { id: 'chia', label: 'Chiapudding' },
-  { id: 'fil', label: 'Fil & yoghurt' },
-  { id: 'agg', label: 'Ägg' },
-  { id: 'smoothie', label: 'Smoothie' },
+  { id: 'recept', label: say('Gröt') },
+  { id: 'smorgas', label: say('Smörgås') },
+  { id: 'oats', label: say('Overnight oats') },
+  { id: 'chia', label: say('Chiapudding') },
+  { id: 'fil', label: say('Fil & yoghurt') },
+  { id: 'agg', label: say('Ägg') },
+  { id: 'smoothie', label: say('Smoothie') },
 ]
 
 type Shelves = readonly CatalogShelf[]
@@ -74,7 +80,7 @@ function KcalFigure({ kcal, caption }: { kcal: number; caption: string }) {
         {formatKcal(kcal)}
       </span>
       <span className="pb-1 font-sans text-[0.8rem] leading-tight text-ink-soft">
-        kcal
+        {say('kcal')}
         <br />
         {caption}
       </span>
@@ -86,7 +92,7 @@ function KcalSlider({ value, onChange, label }: { value: number; onChange: (v: n
   return (
     <label className="block">
       <span className="font-sans text-[0.8rem] text-ink-faint">
-        Dra för storlek
+        {say('Dra för storlek')}
       </span>
       <input
         type="range"
@@ -108,7 +114,7 @@ function KcalSlider({ value, onChange, label }: { value: number; onChange: (v: n
 
 /**
  * What a list row can do beyond showing itself. A row with `onOpen` is drawn
- * as a card — packshot, amount, name, kcal, "Byt" — and opens the picker; a
+ * as a card — picture, amount, name, kcal, "Byt" — and opens the picker; a
  * row with only `onRemove` stays a plain line with a ×. Rows with nothing
  * here (vatten, salt) look as they always did.
  */
@@ -142,7 +148,7 @@ function AmountInput({
   const [text, setText] = useState<string | null>(null)
   const commit = () => {
     if (text === null) return
-    const value = Number(text.trim().replace(',', '.'))
+    const value = parseNumber(text)
     if (Number.isFinite(value) && value > 0 && value !== quantity) onCommit(value)
     setText(null)
   }
@@ -158,13 +164,13 @@ function AmountInput({
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') setText(null)
         }}
-        aria-label={`Mängd ${name}`}
-        title={edited ? 'Ändrad — sparas med Spara' : undefined}
+        aria-label={say('Mängd {0}', name)}
+        title={edited ? say('Ändrad — sparas med Spara') : undefined}
         className={`w-12 border-b border-dotted bg-transparent text-right focus:border-accent focus:outline-none ${
           edited ? 'border-accent text-accent' : 'border-ink-faint text-ink'
         }`}
       />
-      <span>{unit}</span>
+      <span>{amountParts(quantity, unit)[1]}</span>
     </span>
   )
 }
@@ -247,7 +253,7 @@ function SaveBar({ dirty, onSave, onReset }: { dirty: boolean; onSave: () => Pro
         disabled={busy}
         className="border border-accent bg-accent font-semibold px-3 py-1.5 font-sans text-[0.85rem] text-paper transition-colors hover:opacity-90 disabled:opacity-50"
       >
-        Spara
+        {say('Spara')}
       </button>
       <button
         type="button"
@@ -255,9 +261,9 @@ function SaveBar({ dirty, onSave, onReset }: { dirty: boolean; onSave: () => Pro
         disabled={busy}
         className="border border-rule px-3 py-1.5 font-sans text-[0.85rem] text-ink-soft transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
       >
-        Återställ
+        {say('Återställ')}
       </button>
-      <span className="font-sans text-[0.85rem] text-ink-faint">Ändrade mängder syns bara här tills du sparar.</span>
+      <span className="font-sans text-[0.85rem] text-ink-faint">{say('Ändrade mängder syns bara här tills du sparar.')}</span>
       {error && <span className="font-sans text-[0.85rem] text-over">{error}</span>}
     </div>
   )
@@ -268,7 +274,7 @@ function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }
     <button
       type="button"
       onClick={onRemove}
-      aria-label={`Ta bort ${name}`}
+      aria-label={say('Ta bort {0}', name)}
       className="shrink-0 rounded px-1.5 font-sans text-[1rem] leading-none text-ink-faint transition-colors hover:bg-accent/10 hover:text-accent"
     >
       ×
@@ -305,7 +311,7 @@ function RowList({
             />
           ) : (
             <span className="numerals w-24 shrink-0 pl-1 font-sans text-[0.85rem] text-ink-soft">
-              {row.quantity > 0 ? `${formatQuantity(row.quantity)} ${row.unit}` : ''}
+              {row.quantity > 0 ? amountText(row.quantity, row.unit) : ''}
             </span>
           )
         // Every row is the same card; only a row that can be changed is a button with "Byt".
@@ -314,7 +320,6 @@ function RowList({
             <Thumb
               image={action?.image ?? row.image ?? null}
               alt={row.name}
-              title={row.imageTitle}
               className="w-8 shrink-0"
             />
             <span className="min-w-0 flex-1">
@@ -325,7 +330,7 @@ function RowList({
               </span>
               {action?.note && <span className="block truncate font-sans text-[0.8rem] text-ink-faint">{action.note}</span>}
             </span>
-            <span className="numerals shrink-0 font-sans text-[0.8rem] text-ink-faint">{formatKcal(rowKcal(row))} kcal</span>
+            <span className="numerals shrink-0 font-sans text-[0.8rem] text-ink-faint">{say('{0} kcal', formatKcal(rowKcal(row)))}</span>
           </>
         )
         return (
@@ -340,7 +345,7 @@ function RowList({
                 >
                   {inner}
                   <span className="shrink-0 pr-1 font-sans text-[0.8rem] text-ink-faint group-hover:text-accent">
-                    Byt
+                    {say('Byt')}
                   </span>
                 </button>
               ) : (
@@ -366,18 +371,13 @@ function chooser(
   save: (ref: { shelf: string; code: string; pieceGrams?: number }) => Promise<PantryIngredient>,
   onChoose: (entry: PantryIngredient | string) => void | Promise<void>,
 ) {
-  return (id: string): void | Promise<void> => {
+  return async (id: string): Promise<void> => {
     const ref = parseShelfId(id)
     if (!ref) return onChoose(id)
     const option = options.find((o) => o.id === id)
-    let pieceGrams: number | null | undefined
-    try {
-      pieceGrams = option?.askPieceGrams ? promptPieceGrams(option.name) : undefined
-    } catch (e) {
-      return Promise.reject(e)
-    }
+    const pieceGrams = option?.askPieceGrams ? await askPieceGrams(option.name) : undefined
     if (pieceGrams === null) return
-    return save({ ...ref, pieceGrams }).then(onChoose)
+    return onChoose(await save({ ...ref, pieceGrams }))
   }
 }
 
@@ -414,8 +414,7 @@ function ScalableRecipe({
           unit: ing.unit,
           grams: ing.grams / recipe.servings,
           kcalPer100g: ing.per100g.kcal,
-          image: entry ? ingredientImage(entry) : null,
-          imageTitle: imageTitle(entry),
+          image: goodsPicture(entry),
         }
       }),
     [recipe, pantry],
@@ -441,7 +440,7 @@ function ScalableRecipe({
           quantity,
           grams,
           computed: scaleToGrams(ing.per100g, grams),
-          conversionNote: `${formatQuantity(quantity)} ${ing.unit} = ${formatAmount(grams)} g (ändrat i Frukost från ${formatQuantity(ing.quantity)} ${ing.unit}); ${ing.conversionNote}`,
+          conversionNote: say('{0} = {1} g (ändrat i Frukost från {2}); {3}', amountText(quantity, ing.unit), formatAmount(grams), amountText(ing.quantity, ing.unit), ing.conversionNote),
         }
       }),
       meta: { ...recipe.meta, verified: false, source: 'user-edited' },
@@ -455,7 +454,7 @@ function ScalableRecipe({
   recipe.ingredients.forEach((ing, i) => {
     if (shelvesFor(ing, pantry, shelves).length === 0) return
     const entry = entryFor(ing, pantry)
-    actions[String(i)] = { image: entry ? ingredientImage(entry) : null, onOpen: () => setOpen(i) }
+    actions[String(i)] = { image: goodsPicture(entry), onOpen: () => setOpen(i) }
   })
 
   /**
@@ -467,7 +466,7 @@ function ScalableRecipe({
     const row = recipe.ingredients[index]!
     if (entryFor(row, pantry)?.id === entry.id) return close()
     const replaced = withProduct(row, entry)
-    if (!replaced) throw new Error(`${entry.name} går inte att räkna i ${row.unit}`)
+    if (!replaced) throw new Error(say('{0} går inte att räkna i {1}', entry.name, row.unit))
     const saved = await saveRecipe({
       ...recipe,
       ingredients: recipe.ingredients.map((ing, i) => (i === index ? replaced : ing)),
@@ -492,7 +491,7 @@ function ScalableRecipe({
     }
     return (
       <ProductPicker
-        title={`Byt ${row.name.toLowerCase()}`}
+        title={say('Byt {0}', inSentence(row.name))}
         options={options}
         selected={selected}
         onSelect={chooser(options, save, onChoose)}
@@ -507,16 +506,16 @@ function ScalableRecipe({
         <h2 className="wonk font-display text-3xl font-medium text-ink">{recipe.title}</h2>
         <p className="mt-3 font-sans text-[0.9rem] leading-relaxed text-ink-soft">{recipe.description}</p>
         <div className="mt-6">
-          <KcalFigure kcal={totalKcal(rows)} caption="i skålen" />
+          <KcalFigure kcal={totalKcal(rows)} caption={say('i skålen')} />
         </div>
         <div className="mt-6">
-          <KcalSlider value={scale.kcal} onChange={scale.setKcal} label={`Kalorier för ${recipe.title}`} />
+          <KcalSlider value={scale.kcal} onChange={scale.setKcal} label={say('Kalorier för {0}', recipe.title)} />
         </div>
         <a
           href={recipeHref(recipe.id)}
           className="mt-4 inline-block font-sans text-[0.8rem] text-ink-soft underline decoration-from-font underline-offset-4 hover:text-accent"
         >
-          Hela receptet
+          {say('Hela receptet')}
         </a>
       </div>
       <div>
@@ -534,7 +533,7 @@ function ScalableRecipe({
           {recipe.steps.map((step, i) => (
             <li key={i} className="flex gap-3 font-sans text-[0.88rem] leading-relaxed text-ink">
               <span className="numerals shrink-0 font-semibold text-accent">{i + 1}</span>
-              {step}
+              {typeof step === 'string' ? step : step.text}
             </li>
           ))}
         </ol>
@@ -561,7 +560,7 @@ function usePricer(pantry: readonly PantryIngredient[]) {
     const entry = item && byId.get(item.pantryId)
     if (!item || !entry) return null
     try {
-      return { ...priceItem(key, entry, item.quantity, item.unit), image: ingredientImage(entry), imageTitle: imageTitle(entry) }
+      return { ...priceItem(key, entry, item.quantity, item.unit), image: goodsPicture(entry) }
     } catch {
       return null
     }
@@ -569,7 +568,7 @@ function usePricer(pantry: readonly PantryIngredient[]) {
 
   const image = (pantryId: string) => {
     const entry = byId.get(pantryId)
-    return entry ? ingredientImage(entry) : null
+    return goodsPicture(entry)
   }
 
   /**
@@ -583,23 +582,24 @@ function usePricer(pantry: readonly PantryIngredient[]) {
     per?: string,
   ): ShelfOption[] => {
     const linked = links.flatMap((l) => shelves.filter((s) => s.id === l.shelf))
-    const section = linked.length ? 'Dina val' : undefined
+    const section = linked.length ? say('Dina val') : undefined
     const saved: ShelfOption[] = items.map((item) => {
       const entry = byId.get(item.pantryId)
       if (!entry) {
-        return { id: item.pantryId, name: item.pantryId, image: null, kcal: null, per: '', section, disabled: 'saknas bland ingredienserna' }
+        return { id: item.pantryId, name: item.pantryId, image: null, kcal: null, per: '', section, disabled: say('saknas bland ingredienserna') }
       }
-      return savedOption(entry, item.quantity, item.unit, { per, tags: savedTags(entry, linked), section, shelves })
+      return savedOption(entry, item.quantity, item.unit, { per, section })
     })
     const skip = new Set(
       items.flatMap((i) => {
         const e = byId.get(i.pantryId)
-        return e?.fdcDataType === 'Willys' ? [e.fdcId] : []
+        return e && isSorted(e) ? [sourceKey(e)] : []
       }),
     )
+    const chosen = new Set(items.map((i) => i.pantryId))
     const fromShelves = links.flatMap((l) => {
       const shelf = shelves.find((s) => s.id === l.shelf)
-      return shelf ? shelfOptions(shelf, l.quantity, l.unit, skip, { per }) : []
+      return shelf ? [...onShelf(shelf, l.quantity, l.unit, pantry.filter((p) => !chosen.has(p.id)), { per }), ...shelfOptions(shelf, l.quantity, l.unit, skip, { per })] : []
     })
     return [...saved, ...fromShelves]
   }
@@ -691,7 +691,7 @@ function SandwichBuilder({ config, pantry, shelves, promote, save }: BuilderProp
       }
     }).then(amounts.reset)
   const breadOptions = options(config.breads, config.shelves.breads, shelves)
-  const toppingOptions = options(config.toppings, config.shelves.toppings, shelves, 'per macka')
+  const toppingOptions = options(config.toppings, config.shelves.toppings, shelves, say('per macka'))
 
   const actions: Record<string, RowAction> = { bread: { image: image(bread), onOpen: () => setOpen('bread') } }
   for (const id of toppings) actions[`top-${id}`] = { onRemove: () => toggle(id) }
@@ -700,12 +700,12 @@ function SandwichBuilder({ config, pantry, shelves, promote, save }: BuilderProp
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <span className={fieldLabel}>Antal</span>
+          <span className={fieldLabel}>{say('Antal')}</span>
           <div className="flex items-center overflow-hidden rounded-full border border-rule">
             <button
               type="button"
               onClick={() => setCount((n) => Math.max(1, n - 1))}
-              aria-label="Färre mackor"
+              aria-label={say('Färre mackor')}
               className="px-3 py-1 font-sans text-lg text-ink-soft hover:bg-accent hover:text-paper"
             >
               −
@@ -714,23 +714,23 @@ function SandwichBuilder({ config, pantry, shelves, promote, save }: BuilderProp
             <button
               type="button"
               onClick={() => setCount((n) => Math.min(6, n + 1))}
-              aria-label="Fler mackor"
+              aria-label={say('Fler mackor')}
               className="px-3 py-1 font-sans text-lg text-ink-soft hover:bg-accent hover:text-paper"
             >
               +
             </button>
           </div>
-          <span className={fieldLabel}>{count === 1 ? 'macka' : 'mackor'}</span>
+          <span className={fieldLabel}>{count === 1 ? say('macka') : say('mackor')}</span>
         </div>
-        <KcalFigure kcal={totalKcal(rows)} caption={`för ${count} ${count === 1 ? 'macka' : 'mackor'}`} />
-        <p className="numerals font-sans text-[0.8rem] text-ink-faint">{formatKcal(totalKcal(one))} kcal per macka</p>
+        <KcalFigure kcal={totalKcal(rows)} caption={say('för {0} {1}', count, count === 1 ? say('macka') : say('mackor'))} />
+        <p className="numerals font-sans text-[0.8rem] text-ink-faint">{say('{0} kcal per macka', formatKcal(totalKcal(one)))}</p>
       </div>
       <div>
         <RowList rows={rows} actions={actions} onAmount={(key, q) => amounts.set(key, q / count)} edited={amounts.edits} />
         <SaveBar dirty={amounts.dirty} onSave={saveAmounts} onReset={amounts.reset} />
-        <AddButton label={toppings.size ? 'Ändra pålägg' : 'Lägg till pålägg'} onClick={() => setOpen('toppings')} />
+        <AddButton label={toppings.size ? say('Ändra pålägg') : say('Lägg till pålägg')} onClick={() => setOpen('toppings')} />
         <p className="mt-3 font-sans text-[0.85rem] text-ink-faint">
-          {config.spread.note ? `Bregott: ${config.spread.note} per macka.` : ''}
+          {config.spread.note ? say('Smör: {0} per macka.', config.spread.note) : ''}
         </p>
       </div>
 
@@ -738,7 +738,7 @@ function SandwichBuilder({ config, pantry, shelves, promote, save }: BuilderProp
         <SlotPicker
           slot="smorgas.breads"
           promote={promote}
-          title="Välj bröd"
+          title={say('Välj bröd')}
           options={breadOptions}
           selected={bread}
           onChoose={(id) => {
@@ -752,7 +752,7 @@ function SandwichBuilder({ config, pantry, shelves, promote, save }: BuilderProp
         <SlotPicker
           slot="smorgas.toppings"
           promote={promote}
-          title="Välj pålägg"
+          title={say('Välj pålägg')}
           options={toppingOptions}
           selected={toppings}
           multi
@@ -780,13 +780,13 @@ type JarLabels = {
 }
 
 const JAR_LABELS: JarLabels = {
-  inside: 'Kvällen innan',
-  top: 'På morgonen',
-  addMix: 'Lägg till smak att röra i',
-  changeMix: 'Ändra smak',
-  mixTitle: 'Smak att röra i kvällen innan',
-  topTitle: 'Topping på morgonen',
-  caption: 'i burken',
+  inside: say('Kvällen innan'),
+  top: say('På morgonen'),
+  addMix: say('Lägg till smak att röra i'),
+  changeMix: say('Ändra smak'),
+  mixTitle: say('Smak att röra i kvällen innan'),
+  topTitle: say('Topping på morgonen'),
+  caption: say('i burken'),
 }
 
 /**
@@ -870,7 +870,7 @@ function JarBuilder({
         <p className="font-sans text-[0.88rem] leading-relaxed text-ink-soft">{intro}</p>
         {config.presets.length > 0 && (
           <div>
-            <span className={fieldLabel}>Färdiga kombinationer</span>
+            <span className={fieldLabel}>{say('Färdiga kombinationer')}</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {config.presets.map((p) => (
                 <button
@@ -886,11 +886,11 @@ function JarBuilder({
                 </button>
               ))}
             </div>
-            <p className="mt-1.5 font-sans text-[0.8rem] text-ink-faint">Ändra fritt efteråt — lägg till, byt eller ta bort.</p>
+            <p className="mt-1.5 font-sans text-[0.8rem] text-ink-faint">{say('Ändra fritt efteråt — lägg till, byt eller ta bort.')}</p>
           </div>
         )}
         <KcalFigure kcal={totalKcal(rows)} caption={labels.caption} />
-        <KcalSlider value={scale.kcal} onChange={scale.setKcal} label={`Kalorier ${labels.caption}`} />
+        <KcalSlider value={scale.kcal} onChange={scale.setKcal} label={say('Kalorier {0}', labels.caption)} />
       </div>
       <div>
         <h3 className={heading.replace('mt-6 ', '')}>{labels.inside}</h3>
@@ -905,9 +905,9 @@ function JarBuilder({
             {morning.length > 0 ? (
               <RowList rows={morning} actions={actions} onAmount={onAmount} edited={amounts.edits} />
             ) : (
-              <p className="mt-2 font-sans text-[0.85rem] text-ink-faint">Ingen topping vald.</p>
+              <p className="mt-2 font-sans text-[0.85rem] text-ink-faint">{say('Ingen topping vald.')}</p>
             )}
-            <AddButton label={toppings.size ? 'Ändra topping' : 'Lägg till topping'} onClick={() => setOpen('toppings')} />
+            <AddButton label={toppings.size ? say('Ändra topping') : say('Lägg till topping')} onClick={() => setOpen('toppings')} />
           </>
         )}
         <SaveBar dirty={amounts.dirty} onSave={saveAmounts} onReset={amounts.reset} />
@@ -917,7 +917,7 @@ function JarBuilder({
         <SlotPicker
           slot={`${jar}.liquids`}
           promote={promote}
-          title="Välj vätska"
+          title={say('Välj vätska')}
           options={options(config.liquids, config.shelves.liquids, shelves)}
           selected={liquid}
           onChoose={(id) => {
@@ -1046,12 +1046,11 @@ function PorridgeBuilder({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <div className="space-y-6">
         <p className="font-sans text-[0.88rem] leading-relaxed text-ink-soft">
-          Kokas på vatten med en nypa salt; mjölken och resten kommer på i skålen. Byt gryn genom att klicka på det — vatten
-          och salt följer med.
+          {say('Kokas på vatten med en nypa salt; mjölken och resten kommer på i skålen. Byt gryn genom att klicka på det — vatten och salt följer med.')}
         </p>
         {config.presets.length > 0 && (
           <div>
-            <span className={fieldLabel}>Färdiga kombinationer</span>
+            <span className={fieldLabel}>{say('Färdiga kombinationer')}</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {config.presets.map((p) => (
                 <button
@@ -1073,29 +1072,29 @@ function PorridgeBuilder({
             </div>
           </div>
         )}
-        <KcalFigure kcal={totalKcal(rows)} caption="i skålen" />
-        <KcalSlider value={scale.kcal} onChange={scale.setKcal} label="Kalorier i skålen" />
+        <KcalFigure kcal={totalKcal(rows)} caption={say('i skålen')} />
+        <KcalSlider value={scale.kcal} onChange={scale.setKcal} label={say('Kalorier i skålen')} />
       </div>
       <div>
-        <h3 className={heading.replace('mt-6 ', '')}>I kastrullen</h3>
+        <h3 className={heading.replace('mt-6 ', '')}>{say('I kastrullen')}</h3>
         <RowList rows={pot} actions={actions} onAmount={onAmount} edited={amounts.edits} />
         <p className="mt-2 font-sans text-[0.85rem] leading-relaxed text-ink-faint">
-          {!grain.water && 'Vatten: följ paketet. '}
+          {!grain.water && say('Vatten: följ paketet. ')}
           {grain.cookNote}
         </p>
-        <h3 className={heading}>I skålen</h3>
+        <h3 className={heading}>{say('I skålen')}</h3>
         {bowl.length > 0 ? (
           <RowList rows={bowl} actions={actions} onAmount={onAmount} edited={amounts.edits} />
         ) : (
-          <p className="mt-2 font-sans text-[0.85rem] text-ink-faint">Inget valt.</p>
+          <p className="mt-2 font-sans text-[0.85rem] text-ink-faint">{say('Inget valt.')}</p>
         )}
-        <AddButton label={toppings.size ? 'Ändra' : 'Lägg till'} onClick={() => setOpen('toppings')} />
+        <AddButton label={toppings.size ? say('Ändra') : say('Lägg till')} onClick={() => setOpen('toppings')} />
         <SaveBar dirty={amounts.dirty} onSave={saveAmounts} onReset={amounts.reset} />
       </div>
 
       {open === 'grain' && (
         <ProductPicker
-          title="Välj gryn"
+          title={say('Välj gryn')}
           options={options(config.grains, [], shelves)}
           selected={grainId}
           onSelect={(id) => {
@@ -1107,7 +1106,7 @@ function PorridgeBuilder({
       )}
       {open === 'toppings' && (
         <ListPicker
-          title="I skålen"
+          title={say('I skålen')}
           options={options(config.toppings, [], shelves)}
           selected={toppings}
           onToggle={(id) => setToppings((p) => toggleIn(p, id))}
@@ -1187,7 +1186,7 @@ function EggBuilder({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <div className="space-y-6">
-        <div className="inline-flex overflow-hidden rounded-full border border-rule" role="group" aria-label="Kokt eller stekt">
+        <div className="inline-flex overflow-hidden rounded-full border border-rule" role="group" aria-label={say('Kokt eller stekt')}>
           {(['kokt', 'stekt'] as const).map((m) => (
             <button
               key={m}
@@ -1196,17 +1195,17 @@ function EggBuilder({
               aria-pressed={mode === m}
               className={`px-4 py-1.5 font-sans text-[0.82rem] capitalize ${mode === m ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink'}`}
             >
-              {m}
+              {m === 'kokt' ? say('Kokt') : say('Stekt')}
             </button>
           ))}
         </div>
         <div className="flex items-center gap-3">
-          <span className={fieldLabel}>Antal</span>
+          <span className={fieldLabel}>{say('Antal')}</span>
           <div className="flex items-center overflow-hidden rounded-full border border-rule">
             <button
               type="button"
               onClick={() => setCount((n) => Math.max(1, n - 1))}
-              aria-label="Färre ägg"
+              aria-label={say('Färre ägg')}
               className="px-3 py-1 font-sans text-lg text-ink-soft hover:bg-accent hover:text-paper"
             >
               −
@@ -1215,36 +1214,36 @@ function EggBuilder({
             <button
               type="button"
               onClick={() => setCount((n) => Math.min(4, n + 1))}
-              aria-label="Fler ägg"
+              aria-label={say('Fler ägg')}
               className="px-3 py-1 font-sans text-lg text-ink-soft hover:bg-accent hover:text-paper"
             >
               +
             </button>
           </div>
-          <span className={fieldLabel}>ägg</span>
+          <span className={fieldLabel}>{say('ägg')}</span>
         </div>
-        <KcalFigure kcal={totalKcal(rows)} caption={`för ${count} ägg`} />
+        <KcalFigure kcal={totalKcal(rows)} caption={say('för {0} ägg', count)} />
         <p className="font-sans text-[0.85rem] leading-relaxed text-ink-soft">
           {mode === 'kokt'
-            ? 'Lägg äggen i kokande vatten: 6 minuter för löskokt, 8–9 för hårdkokt. Kyl i kallt vatten.'
-            : 'Äggröra: vispa äggen med mjölken och rör över medelvärme tills det stelnat krämigt. Omelett: häll i den varma pannan, låt stelna, lägg fyllningen på ena halvan och vik. Kalorierna är desamma.'}
+            ? say('Lägg äggen i kokande vatten: 6 minuter för löskokt, 8–9 för hårdkokt. Kyl i kallt vatten.')
+            : say('Äggröra: vispa äggen med mjölken och rör över medelvärme tills det stelnat krämigt. Omelett: häll i den varma pannan, låt stelna, lägg fyllningen på ena halvan och vik. Kalorierna är desamma.')}
         </p>
       </div>
       <div>
         <RowList rows={rows} actions={actions} onAmount={onAmount} edited={amounts.edits} />
         <SaveBar dirty={amounts.dirty} onSave={saveAmounts} onReset={amounts.reset} />
         {mode === 'stekt' && !milk && (
-          <AddButton label="Med en skvätt mjölk" onClick={() => setMilk(true)} />
+          <AddButton label={say('Med en skvätt mjölk')} onClick={() => setMilk(true)} />
         )}
         <AddButton
-          label={chosen.size ? 'Ändra' : mode === 'kokt' ? 'Lägg till något på' : 'Lägg till fyllning'}
+          label={chosen.size ? say('Ändra') : mode === 'kokt' ? say('Lägg till något på') : say('Lägg till fyllning')}
           onClick={() => setOpen(true)}
         />
       </div>
 
       {open && (
         <ListPicker
-          title={mode === 'kokt' ? 'Till de kokta äggen' : 'Fyllning'}
+          title={mode === 'kokt' ? say('Till de kokta äggen') : say('Fyllning')}
           options={options(list, [], shelves)}
           selected={chosen}
           onToggle={(id) => setChosen((p) => toggleIn(p, id))}
@@ -1288,6 +1287,15 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
     setConfig(await saveFrukost(next))
   }
 
+  if (missing) {
+    return (
+      <EmptyBox title={say('Frukosten är inte uppsatt än')}>
+        <p>{say('Be din AI om det i samma verktyg som kopplade in den:')}</p>
+        <CopyText text={say('Sätt upp Frukost i Receptbanken. Fråga mig vad jag brukar äta.')} />
+      </EmptyBox>
+    )
+  }
+
   return (
     <div>
       <div className="flex flex-wrap gap-1">
@@ -1304,13 +1312,6 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
           </button>
         ))}
       </div>
-
-      {missing && (
-        <p className="mt-8 max-w-xl rounded-[16px] bg-ochre-soft px-5 py-4 font-sans text-[0.95rem] text-ink">
-          Frukosten är inte uppsatt än. Be din AI-session att sätta upp den (data/frukost.json) med det du brukar äta:
-          gryn, bröd och pålägg, yoghurt och det du har i.
-        </p>
-      )}
 
       <div className="mt-10">
         {tab === 'recept' && config && (
@@ -1332,7 +1333,7 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
         )}
 
         {!config && (
-          <p className="font-sans text-[0.9rem] text-ink-faint">{error ? `Kunde inte hämta frukostlistan: ${error}` : 'Laddar…'}</p>
+          <p className="font-sans text-[0.9rem] text-ink-faint">{error ? say('Kunde inte hämta frukostlistan: {0}', error) : <Working>{say('Laddar…')}</Working>}</p>
         )}
         {tab === 'smorgas' && config && (
           <SandwichBuilder config={config.smorgas} pantry={pantry} shelves={shelves} promote={promote} save={save} />
@@ -1346,7 +1347,7 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
             shelves={shelves}
             promote={promote}
             save={save}
-            intro="Blanda havregryn med vätska och det som ska röras i kvällen innan, ställ burken i kylen över natten och lägg på toppingen på morgonen. Späd med en skvätt om den blivit för tjock."
+            intro={say('Blanda havregryn med vätska och det som ska röras i kvällen innan, ställ burken i kylen över natten och lägg på toppingen på morgonen. Späd med en skvätt om den blivit för tjock.')}
           />
         )}
         {tab === 'fil' && config && (
@@ -1358,8 +1359,8 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
             shelves={shelves}
             promote={promote}
             save={save}
-            intro="Fil eller yoghurt i skålen och något krispigt eller sött på toppen."
-            labels={{ ...JAR_LABELS, inside: 'I skålen', top: 'På toppen', topTitle: 'På toppen', caption: 'i skålen' }}
+            intro={say('Fil eller yoghurt i skålen och något krispigt eller sött på toppen.')}
+            labels={{ ...JAR_LABELS, inside: say('I skålen'), top: say('På toppen'), topTitle: say('På toppen'), caption: say('i skålen') }}
           />
         )}
         {tab === 'smoothie' && config && (
@@ -1371,8 +1372,8 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
             shelves={shelves}
             promote={promote}
             save={save}
-            intro="Allt i mixern med vätskan. Frysta bär och frukt ger en kall, tjock smoothie utan is; havregryn gör den mättande."
-            labels={{ ...JAR_LABELS, inside: 'I mixern', addMix: 'Lägg i mixern', changeMix: 'Ändra innehåll', mixTitle: 'I mixern', caption: 'i glaset' }}
+            intro={say('Allt i mixern med vätskan. Frysta bär och frukt ger en kall, tjock smoothie utan is; havregryn gör den mättande.')}
+            labels={{ ...JAR_LABELS, inside: say('I mixern'), addMix: say('Lägg i mixern'), changeMix: say('Ändra innehåll'), mixTitle: say('I mixern'), caption: say('i glaset') }}
           />
         )}
         {tab === 'agg' && config && <EggBuilder config={config.agg} pantry={pantry} shelves={shelves} save={save} />}
@@ -1385,7 +1386,7 @@ export function BreakfastView({ recipes, pantry, onIngredientSaved, onRecipeSave
             shelves={shelves}
             promote={promote}
             save={save}
-            intro="Rör ner chiafröna i mjölken med det som ska röras i, rör om igen efter tio minuter så att de inte klumpar sig, och låt stå i kylen minst fyra timmar eller över natten. Toppa på morgonen."
+            intro={say('Rör ner chiafröna i mjölken med det som ska röras i, rör om igen efter tio minuter så att de inte klumpar sig, och låt stå i kylen minst fyra timmar eller över natten. Toppa på morgonen.')}
           />
         )}
       </div>

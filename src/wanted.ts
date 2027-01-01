@@ -1,5 +1,6 @@
 import type { ShoppingExtra, Wanted } from './schema.ts'
 import { isFreeText } from './sortiment.ts'
+import { locale } from './language.ts'
 
 /**
  * Önskade varor (data/onskade-varor.json, 2026-12-17, the user): every extra vara typed in by
@@ -37,7 +38,7 @@ export function openWanted(wanted: Wanted): { name: string; times: number; last:
       last: at && at.last > a.date ? at.last : a.date,
     })
   }
-  return [...byName.values()].sort((a, b) => b.times - a.times || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, 'sv'))
+  return [...byName.values()].sort((a, b) => b.times - a.times || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, locale()))
 }
 
 /** Ticked off: fetched, already there, or not wanted — `note` says which. It does not come back. */

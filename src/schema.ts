@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LANGUAGES, say } from './language.ts'
 
 /**
  * Single source of truth for recipe data. Imported by both the React app and the
@@ -37,11 +38,6 @@ export const OPTIONAL_NUTRIENT_KEYS = ['fiber', 'sugar', 'satFat', 'sodium'] as 
 export const NUTRIENT_KEYS = [...MACRO_KEYS, ...OPTIONAL_NUTRIENT_KEYS] as const
 export type NutrientKey = (typeof NUTRIENT_KEYS)[number]
 
-export const EMPTY_NUTRIENTS: Nutrients = {
-  kcal: 0, protein: 0, carbs: 0, fat: 0,
-  fiber: 0, sugar: 0, satFat: 0, sodium: 0,
-}
-
 // ---------------------------------------------------------------------------
 // Ingredients
 // ---------------------------------------------------------------------------
@@ -75,24 +71,54 @@ export const EMPTY_NUTRIENTS: Nutrients = {
  * 'Blandning' (2026-11-01) is not a source but a saved ingredient computed from two
  * others: Köttfärs, any share of nötfärs and fläskfärs (`blend` on the entry,
  * `beefPercent` on the row; src/blend.ts). Nothing fetches it; fdcId is a number of its own.
+ *
+ * 'CoFID' (2026-12-31) is the British food table, which comes with the English version (server/livsmedel/): fdcId is its
+ * code as a number and a last figure, since penne and fusilli are one record. 'USDA' is the same for the few everyday goods
+ * CoFID lacks (src/sprak/varor/). 'Morrisons' and 'Open Food Facts' are to the English version what Willys is here; the
+ * latter's fdcId is the EAN.
+ *
+ * 'BLS' (Germany), 'Ciqual' (France), 'BEDCA' (Spain) and 'BDA' (Italy) are the same for the other languages, the last two
+ * asked at their own sites (server/foodTable.ts); 'Knuspr', 'Auchan', 'Consum' and 'Tigros' the shops there (src/shops.ts).
+ *
+ * 'Egen' (2026-12-29) is a vara the user added from its packet (src/ownFood.ts); fdcId is when, in seconds.
  */
 export const FdcDataTypeSchema = z
-  .enum(['Livsmedelsverket', 'Willys', 'Citygross', 'Blandning', 'Foundation', 'SR Legacy', 'Survey (FNDDS)', 'Branded', 'Experimental'])
+  .enum(['Livsmedelsverket', 'Willys', 'Citygross', 'CoFID', 'BLS', 'Ciqual', 'BEDCA', 'BDA', 'USDA', 'Morrisons', 'Knuspr', 'Auchan', 'Consum', 'Tigros', 'Open Food Facts', 'Blandning', 'Egen', 'Foundation', 'SR Legacy', 'Survey (FNDDS)', 'Branded', 'Experimental'])
   .nullable()
 export type FdcDataType = z.infer<typeof FdcDataTypeSchema>
 
+/** The food tables of the other languages, each as it asks to be named. */
+const TABLE_PAGES = {
+  CoFID: { page: 'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid', label: 'CoFID (McCance and Widdowson)' },
+  BLS: { page: 'https://blsdb.de', label: 'Bundeslebensmittelschlüssel 4.0 (Max Rubner-Institut)' },
+  Ciqual: { page: 'https://ciqual.anses.fr', label: 'Table Ciqual 2025 (Anses)' },
+  BEDCA: { page: 'https://www.bedca.net/bdpub/', label: 'BEDCA (AESAN)' },
+  BDA: { page: 'https://bda.ieo.it', label: 'BDA (Istituto Europeo di Oncologia)' },
+} as const
+export type FoodTable = keyof typeof TABLE_PAGES
+export const FOOD_TABLES = Object.keys(TABLE_PAGES) as readonly FoodTable[]
+export const isFoodTable = (source: FdcDataType): source is FoodTable => source !== null && source in TABLE_PAGES
+
 /** Link to the source record, for the audit trail in the UI. */
 export function sourceUrl(dataType: FdcDataType, id: number): string {
-  if (dataType === 'Blandning') return ''
+  if (dataType === 'Blandning' || dataType === 'Egen') return ''
+  if (dataType !== null && dataType in TABLE_PAGES) return TABLE_PAGES[dataType as FoodTable].page
+  if (dataType === 'USDA') return `https://fdc.nal.usda.gov/food-details/${Math.floor(id / 10)}/nutrients`
   if (dataType === 'Livsmedelsverket') return `https://soknaringsinnehall.livsmedelsverket.se/Home/FoodDetails/${id}`
   if (dataType === 'Willys') return `https://www.willys.se/produkt/${id}_ST`
+  if (dataType === 'Morrisons') return `https://groceries.morrisons.com/products/${id}`
+  if (dataType === 'Knuspr') return `https://www.knuspr.de/${id}`
+  if (dataType === 'Auchan') return `https://www.auchan.fr/recherche?text=${id}`
+  if (dataType === 'Consum') return `https://tienda.consum.es/es/p/p/${id}`
+  if (dataType === 'Tigros') return `https://www.tigros.it/search?q=${id}`
+  if (dataType === 'Open Food Facts') return `https://world.openfoodfacts.org/product/${String(id).padStart(13, '0')}`
   if (dataType === 'Citygross') return `https://www.citygross.se/sok?Q=${id}`
   return `https://fdc.nal.usda.gov/food-details/${id}/nutrients`
 }
 
 /** Short label for the source, e.g. "Livsmedelsverket 2499" or "SR Legacy 173856". */
 export const sourceLabel = (dataType: FdcDataType, id: number): string =>
-  `${dataType ?? 'okänd källa'} ${id}`
+  dataType === 'Egen' ? say('Egen vara') : isFoodTable(dataType) ? TABLE_PAGES[dataType].label : `${dataType ?? say('okänd källa')} ${dataType === 'USDA' ? Math.floor(id / 10) : id}`
 
 /** Lowercase kebab-case; also the filename stem and the URL segment. */
 export const SlugSchema = z
@@ -153,13 +179,15 @@ export type Ingredient = z.infer<typeof IngredientSchema>
 export const ImageSchema = z.object({
   /** Filename within data/images/. Never a remote URL — the app must work offline. */
   file: z.string().min(1),
-  /** 'willys' is the store's own packshot, used for a branded saved ingredient. */
-  source: z.enum(['pexels', 'user', 'willys']),
+  /** 'willys' only in files from before 2026-12-29: goods are drawn now (src/pictures.ts), and it is not shown. */
+  source: z.enum(['pexels', 'wikimedia', 'user', 'willys']),
   alt: z.string().default(''),
-  /** Credit fields, populated for Pexels images; `sourceUrl` is the product page for Willys. */
+  /** Credit fields, populated for Pexels images. */
   photographer: z.string().nullable().default(null),
   photographerUrl: z.string().url().nullable().default(null),
   sourceUrl: z.string().url().nullable().default(null),
+  /** Wikimedia Commons: "CC BY-SA 4.0", to be named with the photographer. */
+  license: z.string().optional(),
 })
 export type RecipeImage = z.infer<typeof ImageSchema>
 
@@ -171,13 +199,99 @@ export const IsoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD')
 
+/** The clip of a small step: a scene drawn in code (mobile/clips/recept.mjs) and the food it is about. */
+export const ClipSpecSchema = z.object({
+  scene: z.string().min(1),
+  /** A look in mobile/clips/utseende.mjs, or "till-servering": whatever the dish is eaten with. */
+  what: z.string().min(1).optional(),
+  /** The sauce's colour when the scene is over. */
+  colour: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
+})
+export type ClipSpec = z.infer<typeof ClipSpecSchema>
+
+/** What a dish can be eaten with, by shelf (SERVING_KINDS in src/pickerOptions.ts). */
+export const ServingKindSchema = z.enum(['ris', 'pasta', 'nudlar', 'potatis', 'matbrod'])
+export type ServingKind = z.infer<typeof ServingKindSchema>
+
+/** What src/stepPlan.ts needs to know of a step to set the cooking of pasta, ris… in among them. */
+const PlanHints = {
+  /** Only with these under Till servering, or not with these. */
+  for: z.array(ServingKindSchema).min(1).optional(),
+  not: z.array(ServingKindSchema).min(1).optional(),
+  /** Minutes it takes, when its text names no time or names another. Never shown. */
+  min: z.number().min(0).optional(),
+  /** The pan cannot be left between this and the next step. */
+  hot: z.boolean().optional(),
+  /** It looks after itself, so something else can be started during it. */
+  wait: z.boolean().optional(),
+  /** It cooks what the dish is eaten with, the recipe's own way (rostade klyftor): nothing is added. */
+  cooks: z.boolean().optional(),
+  /** Only when the meat is on the bone, or only when it is not (src/meat.ts). */
+  when: z.enum(['ben', 'benfritt']).optional(),
+  /** Passed over in Laga-läget, because the user said so (src/stepEdit.ts); it stays in the text one reads. */
+  hidden: z.literal(true).optional(),
+  /** Lays the dish up, in the user's own way: `serve` adds nothing. */
+  serves: z.literal(true).optional(),
+}
+export const StepSchema = z.union([
+  z.string().min(1),
+  z.object({
+    text: z.string().min(1),
+    ...PlanHints,
+    /**
+     * What Laga-läget shows to it, one after another (2026-12-29, the user). Absent: nothing decided, so what
+     * src/clipSuggest.ts reads out of the text is shown for a fetched recipe. Empty: no clip here.
+     */
+    clips: z.array(ClipSpecSchema).max(8).optional(),
+  }),
+])
+export type Step = z.infer<typeof StepSchema>
+export const MomentSchema = z.object({
+  text: z.string().min(1),
+  clip: ClipSpecSchema.optional(),
+  /** Several, one after another, instead of `clip`. */
+  clips: z.array(ClipSpecSchema).max(8).optional(),
+  ...PlanHints,
+  /**
+   * Which of the recipe's `steps` it is a part of, by number from 0: when it is changed, that text follows
+   * (2026-12-30, the user: what one reads and what is played must not tell different things). Several when the text
+   * is written twice, with and without bone. Absent: in none.
+   */
+  of: z.array(z.number().int().min(0)).min(1).optional(),
+})
+export type Moment = z.infer<typeof MomentSchema>
+
+/** Has clips for Laga-läget that somebody has chosen or approved: read off the recipe itself, never kept in a list. */
+export const hasClips = (recipe: { moments?: readonly Moment[]; steps?: readonly Step[] }): boolean =>
+  (recipe.moments?.some((m) => m.clip || m.clips?.length) ?? false) || (recipe.steps?.some((s) => typeof s !== 'string' && (s.clips?.length ?? 0) > 0) ?? false)
+
+/** What a baked thing or a dessert is counted in. */
+export const MAKES_UNITS = ['st', 'bitar', 'portioner'] as const
+export type MakesUnit = (typeof MAKES_UNITS)[number]
+
 export const RecipeSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   id: SlugSchema,
   title: z.string().min(1),
   description: z.string().default(''),
+  /** What it is written in, which its steps are read and put together by (src/stepPlan.ts); absent is Swedish. */
+  language: z.enum(LANGUAGES).optional(),
 
   servings: z.number().int().positive(),
+  /** Set on baking and desserts only (src/baking.ts): `servings` is then how many of these it makes. */
+  makes: z.enum(MAKES_UNITS).optional(),
+  /** Left for the user to choose, by the AI that made the recipe (src/choices.ts): the first option is the original's, `now` the one in the recipe. */
+  choices: z
+    .array(z.object({
+      part: z.string(),
+      now: z.number().int().min(0),
+      /** `word`: how the steps say it, "champagnen". `pantryId` null: not among the varor, so it is not counted. */
+      options: z.array(z.object({ pantryId: z.string().nullable(), name: z.string().min(1), quantity: z.number().positive(), unit: z.string().min(1), word: z.string().min(1) })).min(2),
+    }))
+    .min(1)
+    .optional(),
+  /** How many a batch is for the user, who may want fewer than the original makes; absent is `servings`. The amounts are the original's. */
+  batch: z.number().int().min(1).max(100).optional(),
   prepMinutes: z.number().int().min(0).default(0),
   cookMinutes: z.number().int().min(0).default(0),
 
@@ -213,13 +327,45 @@ export const RecipeSchema = z.object({
     .refine((rows) => rows.every((r, i) => r.section || !rows[i - 1]?.section), {
       message: 'rader utan rubrik (section) måste stå före rubrikerna',
     }),
-  steps: z.array(z.string().min(1)).min(1),
+  /**
+   * The dish's own steps. Cooking what it is eaten with is not written here when the steps say {bas}
+   * or `serve` is set: src/stepPlan.ts adds it for whatever is chosen. Show them only through that file.
+   */
+  steps: z.array(StepSchema).min(1),
   /**
    * The same dish made in the air fryer instead of the oven, as a whole step list of its own
    * (2026-12-10, the user: two tabs, Ugn | Airfryer, the right instructions at once instead of
    * an extra last step). Absent when the dish is not made in the air fryer; `steps` is the oven's.
    */
-  airfryerSteps: z.array(z.string().min(1)).min(1).optional(),
+  airfryerSteps: z.array(StepSchema).min(1).optional(),
+  /**
+   * `steps` taken one small thing at a time, for Laga-läget on the phone (2026-12-28, the user:
+   * "Hacka lök, morot och selleri" is three, each with its own short clip going round until
+   * the next is pressed). Everywhere else `steps` is shown. Absent: Laga-läget shows `steps`. Changed by the
+   * user in the step editor (src/stepEdit.ts), which keeps the two together.
+   */
+  moments: z.array(MomentSchema).min(1).optional(),
+  /** How the small steps end: laid up on or with whatever is chosen under Till servering. */
+  serve: z
+    .object({
+      /** "såsen", "stroganoffen". */
+      dish: z.string().min(1),
+      /** Strewn over last, and its look in the clip. */
+      topp: z.object({ text: z.string().min(1), look: z.string().min(1).optional() }).optional(),
+      /** With pasta, how it is turned down into the pan instead of the dish being poured over it. */
+      mix: z.string().min(1).optional(),
+    })
+    .optional(),
+  /**
+   * The meat can be another kind: anything as quickly done (curry, wok), or anything for slow cooking (kalops).
+   * The steps must then speak of it with the words in src/meat.ts. Absent: only what its own shelf has.
+   */
+  swapMeat: z.enum(['snabbt', 'langkok']).optional(),
+  /**
+   * The steps follow what the dish is eaten with though none of them names it any more: the user took that one away
+   * (src/stepEdit.ts), and the rice is still to be cooked.
+   */
+  follows: z.literal(true).optional(),
   notes: z.string().default(''),
 
   /**
@@ -348,11 +494,11 @@ export const PlanEntrySchema = z.object({
   title: z.string().min(1),
   /** Portions eaten that day, for the shopping list; absent is one. Choosing another dish resets it. */
   portions: z.number().int().min(1).max(20).optional(),
-  /** The saved ingredient chosen under "Till servering" (ris, pasta, potatis, tortilla); absent is as written. */
+  /** The saved ingredient chosen under "Till servering" (ris, pasta, potatis…); absent is as written. */
   side: SlugSchema.optional(),
   /**
    * false when the day is left out of the shopping list ("Handla" unticked, or shopped for
-   * with "Klar med handlingen"); absent is ticked. Shared by the web app and the phone.
+   * with "Klar med handlingen"); absent is ticked. Shared by the program and the phone.
    */
   shop: z.literal(false).optional(),
 })
@@ -394,13 +540,14 @@ export const AislesSchema = z.object({
   byIngredient: z.record(SlugSchema, SlugSchema),
   /** A shelf product put on the list as is: its shelf's aisle, where its category would mislead. */
   byShelf: z.record(SlugSchema, SlugSchema).default({}),
+  /** A vara for the house, by its name in small letters: its own aisle (data/varor.json) is the user's Willys'. */
+  byName: z.record(z.string(), SlugSchema).default({}),
 })
 export type Aisles = z.infer<typeof AislesSchema>
 
 /**
  * Varor without a brand that matters (data/varor.json, the user, 2026-10-30):
- * tandkräm, toapapper. A name, the aisle, and an example packshot from Willys —
- * any brand, it only shows what kind of thing it is.
+ * tandkräm, toapapper. A name, its kind and the aisle.
  */
 export const GoodsSchema = z.object({
   schemaVersion: z.literal(1),
@@ -408,15 +555,15 @@ export const GoodsSchema = z.object({
     z.object({
       id: SlugSchema,
       name: z.string().min(1),
-      /** What to search Willys for when it differs from the name. */
+      /** Its picture: `foto-<kategori>-<bild>`, a file in data/images/varor/ (src/pictures.ts). */
+      kind: SlugSchema.optional(),
+      /** Other words it is found by. */
       query: z.string().optional(),
       aisle: SlugSchema,
-      /** Sortiment's heading when it is not Hem och hygien: "Bakning" (see CatalogShelf.department). */
+      /** Varor's heading when it is not Hem och hygien: "Bakning" (see CatalogShelf.department). */
       department: z.string().min(1).optional(),
-      /** Under data/images/, set by `scripts/varor.ts bilder`. */
-      image: z.string().optional(),
-      /** The product the picture shows, for the record. */
-      example: z.string().optional(),
+      /** The category it lies in, when that is not Hem och hygien: te, bakplåtspapper under Till bakning. */
+      shelf: SlugSchema.optional(),
     }),
   ),
 })
@@ -424,10 +571,10 @@ export type Goods = z.infer<typeof GoodsSchema>
 
 /**
  * Extra varor on the shopping list (data/inkopslista.json, 2026-10-30): things no
- * recipe asks for, added from the web app (Ingredienser, Sortiment) or the phone,
+ * recipe asks for, added from the program (Varor) or the phone,
  * synced both ways like the plan. One of four kinds by what is set: a saved
- * ingredient (`pantryId`), a shelf product (`shelf` + its packshot), a vara
- * without a brand (`aisle` + an example picture), or free text (none).
+ * ingredient (`pantryId`), a shelf product (`shelf`), a vara
+ * without a brand (`aisle`), or free text (none).
  */
 export const ShoppingExtraSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),
@@ -437,8 +584,8 @@ export const ShoppingExtraSchema = z.object({
   shelf: SlugSchema.optional(),
   category: z.string().max(40).optional(),
   aisle: SlugSchema.optional(),
-  /** Under data/images/. */
-  image: z.string().max(120).optional(),
+  /** Its picture: `foto-<kategori>-<bild>`, a file in data/images/varor/ (src/pictures.ts). */
+  kind: SlugSchema.optional(),
   /** A shelf product's Willys code, so the phone can tell which stores sell it. */
   code: z.string().regex(/^\d{1,12}(_[A-Z]{2})?$/).optional(),
 })
@@ -462,7 +609,7 @@ export type Wanted = z.infer<typeof WantedSchema>
 /**
  * What the user's own Willys does not sell (data/butik.json, scripts/butik.ts,
  * 2026-10-30): the shelf products and saved ingredients its web assortment lacks.
- * Sortiment and the phone hide them unless asked. The store's web assortment, so
+ * The pickers hide them unless asked. The store's web assortment, so
  * close to its shelves but not a promise.
  */
 export const StoreAssortmentSchema = z.object({
@@ -501,20 +648,19 @@ export type StoreAssortment = z.infer<typeof StoreAssortmentSchema>
 export const CatalogProductSchema = z.object({
   /** Willys code with suffix, e.g. "101122811_ST". */
   code: z.string().min(1),
-  labels: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
-  // Filled in by `scripts/katalog.ts bygg`; absent until the product has been fetched.
+  /** Its picture, when it is not the shelf's. */
+  kind: SlugSchema.optional(),
+  /** What sort it is, "Bacon, tärnat": never a brand (2026-12-29, the user). */
   name: z.string().optional(),
-  brand: z.string().optional(),
+  /** Other words for it, to search by: "prästost" and "gouda" find Hårdost. */
+  aliases: z.array(z.string().min(1)).optional(),
+  /** The product the figures are read off, in the shop's words: "Garant Bacon Rökt & Skivat 140g". */
+  label: z.string().optional(),
   size: z.string().optional(),
-  categoryPath: z.array(z.string()).optional(),
+  /** The packs it is usually sold in, whoever makes it: "2dl", "5dl". For what Handla says to buy. */
+  sizes: z.array(z.string().min(1)).optional(),
   /** Null when the product carries no nutrition declaration. */
   per100g: NutrientsSchema.nullable().optional(),
-  ingredients: z.string().optional(),
-  /**
-   * Shelf price on `fetchedAt` — kronor per `unit` ("kr/st", "kr/kg") and
-   * Willys' comparison price. A snapshot, shown with its date; never used in maths.
-   */
-  price: z.object({ value: z.number(), unit: z.string(), compare: z.string() }).nullable().optional(),
   /** The label's per-portion basis in grams, when it has one (Wasa: one slice). */
   portionGrams: z.number().positive().nullable().optional(),
   /**
@@ -532,8 +678,8 @@ export const CatalogProductSchema = z.object({
   edibleShareNote: z.string().optional(),
   /** The word a recipe title uses for it ("kycklingklubbor"), carried to the saved ingredient. */
   titleName: z.string().min(1).optional(),
-  /** File under data/images/katalog/, or null when Willys has no picture. */
-  image: z.string().nullable().optional(),
+  /** Pasta, ris and bread to bake: minutes in the pot or oven as the packet says, from–to. Absent when it does not. */
+  cookMinutes: z.tuple([z.number().positive(), z.number().positive()]).optional(),
   fetchedAt: IsoDateSchema.optional(),
   /**
    * The user's store, when it does not sell this product (data/butik.json). Set by the
@@ -547,6 +693,8 @@ export const CatalogShelfSchema = z.object({
   schemaVersion: z.literal(1),
   id: SlugSchema,
   name: z.string().min(1),
+  /** The picture of the category (src/pictures.ts). */
+  kind: SlugSchema.optional(),
   /**
    * What belongs on this shelf and what does not, in words — so the next
    * refresh applies the same judgement and the user can read and correct it.
@@ -556,8 +704,12 @@ export const CatalogShelfSchema = z.object({
     exclude: z.array(z.string().min(1)),
   }),
   /** The Willys searches the shelf was collected from. */
-  queries: z.array(z.string().min(1)).min(1),
-  products: z.array(CatalogProductSchema),
+  queries: z.array(z.string().min(1)).default([]),
+  /**
+   * Candidates that are not ingredients yet. Empty in the user's bank, where every vara is an ingredient of its own
+   * (`shelf` on it); `scripts/katalog.ts bygg` fetches what is written here and makes ingredients of it.
+   */
+  products: z.array(CatalogProductSchema).default([]),
   /** Hits reviewed and turned away, with the reason — so they are not re-reviewed. */
   rejected: z.array(z.object({ code: z.string(), name: z.string(), reason: z.string() })).default([]),
   /** Borderline hits left for the user to decide. */
@@ -592,11 +744,23 @@ export const CatalogShelfSchema = z.object({
   group: SlugSchema.optional(),
   tab: z.string().min(1).optional(),
   /**
-   * The heading the shelf stands under in Sortiment (the user, 2026-12-17): "Bakning" holds
+   * The heading the shelf stands under in Varor (the user, 2026-12-17): "Bakning" holds
    * socker, mjöl, mandel, choklad…, "Pålägg" skinka and kalkon. Only for finding things:
    * Byt still offers one shelf's products, since flour does not stand in for sugar.
    */
   department: z.string().min(1).optional(),
+  /**
+   * Kept together only to be found ("Till bakning": marsipan, kakao, gelatin): its things do not stand in
+   * for each other, so Byt never offers one for another and there is no "vilken som helst".
+   */
+  mixed: z.literal(true).optional(),
+  /**
+   * A part of another category, listed there and not by itself: kycklingben are found under Kyckling and potatoes under
+   * Grönsaker, but Byt and Till servering still need them apart.
+   */
+  partOf: SlugSchema.optional(),
+  /** The varor of the category the user's store does not sell (data/butik.json). Set by the server, never in the file. */
+  lacks: z.object({ store: z.string(), ids: z.array(SlugSchema) }).optional(),
 })
 export type CatalogShelf = z.infer<typeof CatalogShelfSchema>
 
@@ -826,8 +990,12 @@ export function maintenanceKcal(profile: Profile, kg: number, onDate: string): n
 }
 
 /** The number the front page shows: maintenance at this weight, minus the deficit. */
-export const dailyTargetKcal = (profile: Profile, kg: number, onDate: string): number =>
-  Math.round(maintenanceKcal(profile, kg, onDate) - profile.deficitKcal)
+export function dailyTargetKcal(profile: Profile, kg: number, onDate: string): number {
+  const need = Math.round(maintenanceKcal(profile, kg, onDate))
+  // Never a plan to lose weight for someone who is underweight, nor to live on too little.
+  if (kg / (profile.heightCm / 100) ** 2 < 18.5) return need
+  return Math.max(Math.round(need - profile.deficitKcal), Math.min(need, profile.sex === 'man' ? 1500 : 1200))
+}
 
 // ---------------------------------------------------------------------------
 // Nutrition maths
@@ -987,6 +1155,15 @@ export const PantryIngredientSchema = z.object({
   /** Other Swedish names worth finding it by, e.g. "lök" for "Gul lök". */
   aliases: z.array(z.string().min(1)).default([]),
   category: z.string().min(1),
+  /**
+   * A particular one of a sort, kept where its own figures or name matter: the bread and
+   * yoghurt Frukost counts with. To choose from there is only the sort (Påsbröd, Yoghurt), so it is not offered (2026-12-29).
+   */
+  unlisted: z.boolean().optional(),
+  /** Fetched by the program for a recipe the AI made (server/ai/goods.ts), so the user may change it as if it were their own. */
+  fetched: z.boolean().optional(),
+  /** Its picture: `foto-<kategori>-<bild>`, a file in data/images/varor/ (src/pictures.ts). */
+  kind: SlugSchema.optional(),
 
   fdcId: z.number().int().positive(),
   fdcDataType: FdcDataTypeSchema,
@@ -1051,8 +1228,17 @@ export const PantryIngredientSchema = z.object({
    * one word (src/title.ts): swapping it in a recipe swaps the word in the title.
    */
   titleName: z.string().min(1).optional(),
-  /** Sortiment's heading for one on no shelf ("Bakning" for torrjäst); see CatalogShelf.department. */
+  /** Varor's heading for one on no shelf ("Bakning" for torrjäst); see CatalogShelf.department. */
   department: z.string().min(1).optional(),
+  /**
+   * The category it lies in (data/katalog/): there is one list of varor, and each lies in one place in it (2026-12-30, the user).
+   * What is in the same category can be chosen instead of it (Byt), unless the category is `mixed`.
+   */
+  shelf: SlugSchema.optional(),
+  /** The packs it is usually sold in, whoever makes it: "2dl", "5dl". For what Handla says to buy. */
+  sizes: z.array(z.string().min(1)).optional(),
+  /** Pasta, ris and bread to bake: minutes in the pot or oven as the packet says, from–to. */
+  cookMinutes: z.tuple([z.number().positive(), z.number().positive()]).optional(),
 
   image: ImageSchema.nullable().default(null),
   notes: z.string().default(''),

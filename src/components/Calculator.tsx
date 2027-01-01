@@ -1,9 +1,15 @@
+import { unitWord } from '../amounts.ts'
+import { Thumb } from './ProductPicker.tsx'
+import { goodsPicture } from '../pictures.ts'
+import { mealBand } from '../bands.ts'
 import { useMemo, useState } from 'react'
 import type { PantryIngredient } from '../schema.ts'
 import { scaleToGrams } from '../schema.ts'
 import { resolveGrams, overridesFor } from '../units.ts'
 import { formatKcal, formatAmount } from '../format.ts'
 import { fold } from '../filtering.ts'
+import { OwnFoodDialog } from './OwnFoodDialog.tsx'
+import { say } from '../language.ts'
 
 /**
  * A scratchpad for the question the recipe bank cannot answer: what does *this*
@@ -21,12 +27,14 @@ type Row = {
   unit: string
 }
 
-/** The meal bands from CLAUDE.md, so "is this in check?" has an actual answer. */
-const MEALS = [
-  { id: 'frukost', label: 'Frukost', min: 150, max: 250 },
-  { id: 'lunch', label: 'Lunch', min: 600, max: 750 },
-  { id: 'middag', label: 'Middag', min: 600, max: 750 },
-  { id: 'mellanmal', label: 'Mellanmål', min: 150, max: 250 },
+/** Calories per meal, the main ones from Mina mål, so "is this in check?" has an actual answer. */
+const MEALS = () => [
+  { id: 'frukost', label: say('Frukost'), min: 150, max: 250 },
+  ...([say('Lunch'), say('Middag')] as const).flatMap((label) => {
+    const band = mealBand()
+    return band ? [{ id: label.toLowerCase(), label, ...band }] : []
+  }),
+  { id: 'mellanmal', label: say('Mellanmål'), min: 150, max: 250 },
 ] as const
 
 type Resolved = {
@@ -52,11 +60,12 @@ function resolveRow(row: Row): Resolved {
   }
 }
 
-export function Calculator({ ingredients }: { ingredients: PantryIngredient[] }) {
+export function Calculator({ ingredients, onChanged }: { ingredients: readonly PantryIngredient[]; onChanged: () => unknown }) {
+  const [ownFood, setOwnFood] = useState(false)
   const [rows, setRows] = useState<Row[]>([])
   const [query, setQuery] = useState('')
   const [servings, setServings] = useState(1)
-  const [meal, setMeal] = useState<(typeof MEALS)[number]['id'] | null>('middag')
+  const [meal, setMeal] = useState<ReturnType<typeof MEALS>[number]['id'] | null>('middag')
   const [nextKey, setNextKey] = useState(1)
 
   const suggestions = useMemo(() => {
@@ -73,7 +82,7 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
   const resolved = useMemo(() => rows.map(resolveRow), [rows])
   const total = resolved.reduce((sum, r) => sum + (r.kcal ?? 0), 0)
   const perPortion = total / Math.max(servings, 1)
-  const band = MEALS.find((m) => m.id === meal) ?? null
+  const band = MEALS().find((m) => m.id === meal) ?? null
 
   const add = (ingredient: PantryIngredient) => {
     // Start in the unit this food is actually written in — 1 msk olja, 2 dl mjölk,
@@ -138,6 +147,16 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
   const unitsFor = (ingredient: PantryIngredient): string[] =>
     ingredient.units.length > 0 ? ingredient.units : ['g']
 
+  if (ingredients.length === 0) {
+    return (
+      <div className="max-w-2xl font-sans text-[1.05rem] leading-relaxed text-ink">
+        <p>{say('Kalkylatorn räknar på dina varor, och du har inga än. Lägg till ett recept eller en egen vara först.')}</p>
+        <button type="button" onClick={() => setOwnFood(true)} className="mt-5 min-h-12 rounded-[14px] border border-ink-soft px-5 text-[1rem] font-semibold hover:border-ink">{say('Lägg till egen vara')}</button>
+        {ownFood && <OwnFoodDialog onCancel={() => setOwnFood(false)} onSaved={() => { setOwnFood(false); void onChanged() }} />}
+      </div>
+    )
+  }
+
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_20rem] lg:items-start">
       <div>
@@ -146,7 +165,7 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Lägg till ingrediens…"
+            placeholder={say('Lägg till ingrediens…')}
             className="w-full border-0 bg-transparent py-1.5 font-sans text-[1rem] text-ink placeholder:text-ink-faint focus:outline-none"
           />
           {suggestions.length > 0 && (
@@ -156,11 +175,12 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
                   <button
                     type="button"
                     onClick={() => add(i)}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left font-sans text-[0.88rem] text-ink hover:bg-accent hover:text-paper"
+                    className="flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left font-sans text-[0.95rem] text-ink hover:bg-accent-soft"
                   >
-                    <span className="truncate">{i.name}</span>
-                    <span className="numerals shrink-0 text-[0.85rem] opacity-70">
-                      {formatKcal(i.per100g.kcal)} kcal/100 g
+                    <Thumb image={goodsPicture(i)} alt="" className="w-9 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                    <span className="numerals shrink-0 text-[0.85rem] text-ink-faint">
+                      {say('{0} kcal/100 g', formatKcal(i.per100g.kcal))}
                     </span>
                   </button>
                 </li>
@@ -171,8 +191,7 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
 
         {rows.length === 0 ? (
           <p className="py-12 font-sans text-[0.9rem] leading-relaxed text-ink-soft">
-            Sök upp en ingrediens ovan och justera mängden. Byt grädde mot mjölk och se vad
-            det gör med summan.
+            {say('Sök upp en ingrediens ovan och justera mängden. Byt grädde mot mjölk och se vad det gör med summan.')}
           </p>
         ) : (
           <ul className="mt-2">
@@ -185,18 +204,18 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
                     step="any"
                     value={row.quantity}
                     onChange={(e) => update(row.key, { quantity: Number(e.target.value) || 0 })}
-                    aria-label={`Mängd ${row.ingredient.name}`}
+                    aria-label={say('Mängd {0}', row.ingredient.name)}
                     className="numerals w-20 border border-rule bg-transparent px-2 py-1 text-right font-sans text-[0.85rem] text-ink focus:border-accent focus:outline-none"
                   />
                   <select
                     value={row.unit}
                     onChange={(e) => changeUnit(row.key, e.target.value)}
-                    aria-label={`Enhet ${row.ingredient.name}`}
+                    aria-label={say('Enhet {0}', row.ingredient.name)}
                     className="border border-rule bg-transparent px-2 py-1 font-sans text-[0.85rem] text-ink-soft focus:border-accent focus:outline-none"
                   >
                     {unitsFor(row.ingredient).map((u) => (
                       <option key={u} value={u} className="bg-paper text-ink">
-                        {u}
+                        {unitWord(u)}
                       </option>
                     ))}
                   </select>
@@ -215,7 +234,7 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
                   <button
                     type="button"
                     onClick={() => remove(row.key)}
-                    aria-label={`Ta bort ${row.ingredient.name}`}
+                    aria-label={say('Ta bort {0}', row.ingredient.name)}
                     className="px-1 font-sans text-[1.1rem] leading-none text-ink-faint hover:text-accent"
                   >
                     ×
@@ -233,28 +252,28 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
         )}
       </div>
 
-      <aside className="lg:sticky lg:top-[calc(var(--nav-h,0px)+1.5rem)]">
+      <aside className="lg:sticky lg:top-6">
         <div className="rounded-[24px] bg-raised p-6 shadow-[0_0_0_1px_var(--rule)]">
           <div className="flex items-end gap-2">
             <span className="numerals font-sans text-[3.5rem] leading-[0.85] font-bold text-ink">
               {formatKcal(perPortion)}
             </span>
             <span className="pb-1 font-sans text-[0.8rem] leading-tight text-ink-soft">
-              kcal
+              {say('kcal')}
               <br />
-              per portion
+              {say('per portion')}
             </span>
           </div>
 
           <div className="mt-4 flex items-center gap-3 border-t border-rule pt-3">
             <span className="font-sans text-[0.8rem] text-ink-faint">
-              Portioner
+              {say('Portioner')}
             </span>
             <div className="flex items-center overflow-hidden rounded-full border border-rule">
               <button
                 type="button"
                 onClick={() => setServings((n) => Math.max(1, n - 1))}
-                aria-label="Färre portioner"
+                aria-label={say('Färre portioner')}
                 className="px-2.5 py-0.5 font-sans text-ink-soft hover:bg-accent hover:text-paper"
               >
                 −
@@ -265,7 +284,7 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
               <button
                 type="button"
                 onClick={() => setServings((n) => Math.min(20, n + 1))}
-                aria-label="Fler portioner"
+                aria-label={say('Fler portioner')}
                 className="px-2.5 py-0.5 font-sans text-ink-soft hover:bg-accent hover:text-paper"
               >
                 +
@@ -274,16 +293,16 @@ export function Calculator({ ingredients }: { ingredients: PantryIngredient[] })
           </div>
 
           <p className="numerals mt-3 font-sans text-[0.8rem] text-ink-soft">
-            Totalt {formatKcal(total)} kcal
+            {say('Totalt {0} kcal', formatKcal(total))}
           </p>
         </div>
 
         <div className="mt-5">
           <h3 className="font-sans text-[0.8rem] text-ink-faint">
-            Ryms det i
+            {say('Ryms det i')}
           </h3>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {MEALS.map((m) => (
+            {MEALS().map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -330,16 +349,16 @@ function BudgetBar({ value, min, max }: { value: number; min: number; max: numbe
         />
       </div>
       <p className="numerals mt-2 font-sans text-[0.85rem] text-ink-soft">
-        {min}–{max} kcal
+        {say('{0}–{1} kcal', min, max)}
       </p>
       <p
         className={`mt-1 font-sans text-[0.8rem] ${over ? 'text-over' : under ? 'text-ink-soft' : 'text-teal'}`}
       >
         {over
-          ? `${formatKcal(value - max)} kcal över`
+          ? say('{0} kcal över', formatKcal(value - max))
           : under
-            ? `${formatKcal(min - value)} kcal kvar till bandet`
-            : 'Inom budget'}
+            ? say('{0} kcal kvar till målet', formatKcal(min - value))
+            : say('Inom budget')}
       </p>
     </div>
   )

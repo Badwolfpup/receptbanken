@@ -13,6 +13,7 @@
  * hand is a quiet, plausible-looking source of wrong calorie counts.
  */
 
+import { tied } from '../src/stepEdit.ts'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
@@ -21,7 +22,10 @@ import { getFood as getUsdaFood } from './lib/usda.ts'
 import { getFood as getSlvFood, SLV_DATA_TYPE } from './lib/slv.ts'
 import { getProduct as getWillysProduct, WILLYS_DATA_TYPE } from './lib/willys.ts'
 import { getProduct as getCitygrossProduct, CITYGROSS_DATA_TYPE } from './lib/citygross.ts'
-import { loadPantry, resolveIntoPantry, slugifySwedish } from './lib/pantry.ts'
+import { loadPantry, resolveIntoPantry, savePantryEntry, slugifySwedish } from './lib/pantry.ts'
+import { withGoods } from '../src/goods.ts'
+import { setLanguage } from '../src/language.ts'
+import { readSettings } from '../server/settings.ts'
 import { existsSync as entryExists } from 'node:fs'
 import { pantryPath, type ResolveOptions } from './lib/pantry.ts'
 import { blendParts, withBeefPercent } from '../src/blend.ts'
@@ -56,8 +60,16 @@ import {
   scaleToGrams,
   deriveNutrition,
   type Ingredient,
+  type Moment,
   type Recipe,
+  type Step,
 } from '../src/schema.ts'
+
+/** Which step of the text each small step is a part of, so the text follows when the user changes it: read off the words where the draft does not say. */
+const withPlaces = (moments: Moment[], steps: Step[]): Moment[] => {
+  const places = tied(moments, steps)
+  return moments.map((m, i) => (m.of || !places[i] ? m : { ...m, of: places[i] }))
+}
 
 // ---------------------------------------------------------------------------
 // Draft format
@@ -105,7 +117,13 @@ const DraftSchema = z.object({
   id: SlugSchema,
   title: z.string().min(1),
   description: z.string().optional(),
+  /** What it is written in; absent is the bank's own language. */
+  language: RecipeSchema.shape.language,
   servings: z.number().int().positive(),
+  /** Baking or a dessert, and what `servings` counts (see RecipeSchema.makes). */
+  makes: RecipeSchema.shape.makes,
+  batch: RecipeSchema.shape.batch,
+  choices: RecipeSchema.shape.choices,
   prepMinutes: z.number().int().min(0).optional(),
   cookMinutes: z.number().int().min(0).optional(),
   tags: z.array(z.string()).optional(),
@@ -113,9 +131,16 @@ const DraftSchema = z.object({
   /** An imported recipe's original and the service it came through (see RecipeSchema.origin). */
   origin: RecipeSchema.shape.origin.optional(),
   ingredients: z.array(DraftIngredientSchema).min(1),
-  steps: z.array(z.string().min(1)).min(1),
+  steps: RecipeSchema.shape.steps,
   /** The air fryer's step list, when the dish can be made there (see RecipeSchema.airfryerSteps). */
-  airfryerSteps: z.array(z.string().min(1)).min(1).optional(),
+  airfryerSteps: RecipeSchema.shape.airfryerSteps,
+  /** Laga-läget's small steps with their clips (see RecipeSchema.moments). */
+  moments: RecipeSchema.shape.moments,
+  /** How they end, laid up with what is chosen (see RecipeSchema.serve). */
+  serve: RecipeSchema.shape.serve,
+  /** The meat can be another kind (see RecipeSchema.swapMeat). */
+  swapMeat: RecipeSchema.shape.swapMeat,
+  follows: RecipeSchema.shape.follows,
   notes: z.string().optional(),
   /** Quick-pick toppings on the recipe page, amount per portion (see RecipeSchema.toppings). */
   toppings: RecipeSchema.shape.toppings.optional(),
@@ -149,7 +174,10 @@ const today = (): string => new Date().toISOString().slice(0, 10)
 
 async function buildIngredients(draft: Draft): Promise<Ingredient[]> {
   const out: Ingredient[] = []
-  const pantry = loadPantry()
+  const saved = loadPantry()
+  // In another language its country's everyday goods can be named too: one that is used is saved.
+  const pantry = withGoods(saved)
+  const offered = new Set(pantry.slice(saved.length))
   let fromPantry = 0
 
   for (const item of draft.ingredients) {
@@ -196,6 +224,7 @@ async function buildIngredients(draft: Draft): Promise<Ingredient[]> {
     }
 
     if (entry) {
+      if (!dryRun && offered.delete(entry)) savePantryEntry(entry)
       source = {
         name: item.name ?? entry.name,
         fdcId: entry.fdcId,
@@ -396,6 +425,8 @@ async function main(): Promise<void> {
   if (!existsSync(full)) throw new Error(`Draft not found: ${full}`)
 
   const draft = DraftSchema.parse(JSON.parse(readFileSync(full, 'utf8')))
+  const spoken = draft.language ?? readSettings().language
+  setLanguage(spoken)
   const target = recipePath(draft.id)
   const existing = existsSync(target)
     ? RecipeSchema.parse(JSON.parse(readFileSync(target, 'utf8')))
@@ -456,9 +487,13 @@ async function main(): Promise<void> {
   const recipe = RecipeSchema.parse({
     schemaVersion: SCHEMA_VERSION,
     id: draft.id,
+    ...(spoken === 'sv' ? {} : { language: spoken }),
     title: draft.title,
     description: draft.description ?? '',
     servings: draft.servings,
+    ...(draft.makes ? { makes: draft.makes } : {}),
+    ...(draft.makes && draft.batch ? { batch: draft.batch } : {}),
+    ...(draft.choices ? { choices: draft.choices } : {}),
     prepMinutes: draft.prepMinutes ?? 0,
     cookMinutes: draft.cookMinutes ?? 0,
     tags: draft.tags ?? [],
@@ -468,6 +503,10 @@ async function main(): Promise<void> {
     ingredients,
     steps: draft.steps,
     ...(draft.airfryerSteps ? { airfryerSteps: draft.airfryerSteps } : {}),
+    ...(draft.moments ? { moments: withPlaces(draft.moments, draft.steps) } : {}),
+    ...(draft.serve ? { serve: draft.serve } : {}),
+    ...(draft.swapMeat ? { swapMeat: draft.swapMeat } : {}),
+    ...(draft.follows ? { follows: draft.follows } : {}),
     notes: draft.notes ?? '',
     toppings: draft.toppings ?? [],
     marinade: marinade && draft.marinade ? marinadeCopy(marinade, draft.marinade.forGrams) : null,

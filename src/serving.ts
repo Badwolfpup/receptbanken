@@ -1,6 +1,8 @@
 import type { CatalogShelf, PantryIngredient, Recipe } from './schema.ts'
-import { entryFor, isServingBase, sideAtSameKcal, SERVING_KINDS, shelvesFor } from './pickerOptions.ts'
+import { sideAtSameKcal } from './katalog.ts'
+import { entryFor, isServingBase, SERVING_KINDS, shelvesFor } from './servingBase.ts'
 import { swapTitle } from './title.ts'
+import { inSentence, say } from './language.ts'
 
 /**
  * What a dish is eaten with, chosen per day in Veckan (`PlanEntry.side`) or per
@@ -12,7 +14,7 @@ export type ServingTab = { entry: string; label: string }
 
 type Data = { pantry: readonly PantryIngredient[]; shelves: readonly CatalogShelf[] }
 
-/** The four tabs, Ris, Pasta, Potatis, Bröd, named as on the recipe page. */
+/** The tabs, Ris, Pasta, Nudlar, Potatis, Bröd, named as on the recipe page. */
 export function servingTabs({ pantry, shelves }: Data): ServingTab[] {
   return SERVING_KINDS.flatMap((kind) => {
     if (!pantry.some((p) => p.id === kind.entry)) return []
@@ -55,5 +57,5 @@ export function withSide(recipe: Recipe, side: string | undefined, data: Data): 
 /** "ris" → "med ris", for a line under a dish; null when nothing was swapped. */
 export function sideNote(side: string | undefined, data: Data): string | null {
   const label = side ? servingTabs(data).find((t) => t.entry === side)?.label : undefined
-  return label ? `med ${label.toLowerCase()}` : null
+  return label ? say('med {0}', inSentence(label)) : null
 }

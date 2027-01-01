@@ -1,13 +1,9 @@
-import { comparePlanEntries, entryKey, planKey, type Meal, type PlanEntry } from '../src/schema.ts'
+import type { Meal, PlanEntry } from '../src/schema.ts'
 
 /**
- * Veckan on the phone (2026-10-30): the PC's plan, changed here too, plus dishes
- * meant for "Någon dag" that only the phone keeps.
- *
- * A change to a day is applied at once and queued; the queue is sent to the PC
- * straight away when it can be reached, and otherwise first thing on Uppdatera.
- * Per day and meal the last change wins — there is one user. A day holds a dinner and,
- * now and then, a lunch (2026-12-05), each changed on its own.
+ * Veckan on the phone (2026-10-30): the bank's plan, plus dishes meant for "Någon dag"
+ * that only the phone keeps. A day holds a dinner and, now and then, a lunch
+ * (2026-12-05), each changed on its own.
  */
 
 /** A dish without a day ("Någon dag"), phone only. */
@@ -20,39 +16,6 @@ export type Choice = {
 
 /** Where a dish goes: a day's dinner or lunch in the plan, or "Någon dag". */
 export type Placement = { date: string; meal: Meal } | 'someday'
-
-/**
- * One change to a day, queued until the PC has it; `id` tells a sent change from a newer one.
- * A delete without `meal` is the dinner (and every delete queued before lunches existed).
- */
-export type PlanOp = { id: string } & (
-  | { kind: 'put'; entry: PlanEntry }
-  | { kind: 'delete'; date: string; meal?: 'lunch' }
-)
-
-/** The day and meal a change is to. */
-export const opKey = (op: PlanOp): string =>
-  op.kind === 'put' ? entryKey(op.entry) : planKey(op.date, op.meal ?? 'middag')
-
-/** A delete of one day's dinner or lunch. */
-export const deleteOp = (id: string, date: string, meal: Meal): PlanOp =>
-  meal === 'lunch' ? { id, kind: 'delete', date, meal } : { id, kind: 'delete', date }
-
-/** The queue with this change added; an older change to the same day and meal is dropped. */
-export const queueOp = (ops: readonly PlanOp[], op: PlanOp): PlanOp[] => [
-  ...ops.filter((o) => opKey(o) !== opKey(op)),
-  op,
-]
-
-/** The plan as the phone shows it: the PC's last known, with what is still queued on top. */
-export function applyOps(entries: readonly PlanEntry[], ops: readonly PlanOp[]): PlanEntry[] {
-  const byKey = new Map(entries.map((e) => [entryKey(e), e]))
-  for (const op of ops) {
-    if (op.kind === 'put') byKey.set(opKey(op), op.entry)
-    else byKey.delete(opKey(op))
-  }
-  return [...byKey.values()].sort(comparePlanEntries)
-}
 
 /**
  * The key a dish's "Handla" tick is kept under. A day's tick lives on its plan entry

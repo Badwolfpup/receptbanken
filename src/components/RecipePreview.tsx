@@ -1,8 +1,12 @@
+import { amountText } from '../amounts.ts'
 import { useEffect, useRef } from 'react'
 import { lockScroll } from '../scrollLock.ts'
-import { imageUrl, ingredientImage } from '../api.ts'
-import { totalMinutes, type PantryIngredient, type Recipe } from '../schema.ts'
-import { formatAmount, formatKcal, formatMinutes, formatQuantity } from '../format.ts'
+import { imageUrl } from '../api.ts'
+import { usualPortions } from '../settings.ts'
+import { goodsPicture } from '../pictures.ts'
+import { totalMinutes, type CatalogShelf, type PantryIngredient, type Recipe } from '../schema.ts'
+import { formatMakes, perOne } from '../baking.ts'
+import { formatAmount, formatKcal, formatMinutes } from '../format.ts'
 import { roundForUnit } from '../breakfast.ts'
 import { entryFor, goesLast, lastWithinSections } from '../pickerOptions.ts'
 import { Thumb } from './ProductPicker.tsx'
@@ -10,12 +14,16 @@ import { recipeHref } from '../routing.ts'
 import { MARINADE_SECTION, PARTS, SAUCE_SECTION } from '../parts.ts'
 import { PartSteps } from './PartSteps.tsx'
 import { MethodTabs } from './MethodTabs.tsx'
-import { hasMethods, stepsFor } from '../method.ts'
+import { hasMethods } from '../method.ts'
+import { plannedSteps } from '../stepPlan.ts'
 import { useMethod } from '../useMethod.ts'
+import { openCooking } from '../cook.ts'
+import { say, word } from '../language.ts'
 
 type Props = {
   recipe: Recipe
   pantry: readonly PantryIngredient[]
+  shelves: readonly CatalogShelf[]
   /**
    * "Välj den här": choose the recipe; the caller closes this and what is under it.
    * Without it (an evening already planned) the button opens the recipe page instead.
@@ -25,15 +33,12 @@ type Props = {
   onBack: () => void
 }
 
-/** Portions the preview shows the ingredients for — the recipe page's default. */
-const PORTIONS = 1
-
 /**
  * A recipe to read before choosing it, over the Veckan picker: photo, the
- * number, ingredients for one portion and the steps. Nothing on it can be
+ * number, ingredients for the usual portions and the steps. Nothing on it can be
  * changed — that is the recipe page's job — so it is narrower than that page.
  */
-export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
+export function RecipePreview({ recipe, pantry, shelves, onChoose, onBack }: Props) {
   const [method, setMethod] = useMethod()
   const backRef = useRef(onBack)
   useEffect(() => {
@@ -56,7 +61,9 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
     }
   }, [])
 
-  const scale = PORTIONS / recipe.servings
+  // As the recipe page opens.
+  const count = usualPortions(recipe)
+  const scale = count / recipe.servings
   const rows = lastWithinSections(
     recipe.ingredients,
     (i) => i.section,
@@ -87,7 +94,7 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
             onClick={onBack}
             className="font-sans text-[0.85rem] text-ink-soft hover:text-accent"
           >
-            ← Tillbaka
+            {say('← Tillbaka')}
           </button>
           {onChoose ? (
             <button
@@ -95,15 +102,27 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
               onClick={onChoose}
               className="border border-accent bg-accent font-semibold px-3 py-1.5 font-sans text-[0.85rem] text-paper transition-colors hover:opacity-90"
             >
-              Välj den här
+              {say('Välj den här')}
             </button>
           ) : (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onBack()
+                void openCooking(recipe, count, method)
+              }}
+              className="border border-accent bg-accent font-semibold px-3 py-1.5 font-sans text-[0.85rem] text-paper transition-colors hover:opacity-90"
+            >
+              {say('Laga receptet')}
+            </button>
             <a
               href={recipeHref(recipe.id)}
-              className="border border-rule px-3 py-1.5 font-sans text-[0.85rem] text-ink-soft transition-colors hover:border-ink hover:text-ink"
+              className="rounded-[12px] border border-rule px-3 py-1.5 font-sans text-[0.85rem] text-ink-soft transition-colors hover:border-ink hover:text-ink"
             >
-              Öppna receptet
+              {say('Öppna receptet')}
             </a>
+            </div>
           )}
         </header>
 
@@ -111,7 +130,7 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
           <div className="grid gap-5 sm:grid-cols-[1fr_12rem] sm:items-start">
             <div>
               <p className="font-sans text-[0.8rem] text-accent">
-                {recipe.cuisine ?? 'Recept'}
+                {recipe.cuisine ? word(recipe.cuisine) : say('Recept')}
               </p>
               <h2 className="wonk mt-2 font-display text-[1.9rem] leading-[1.02] font-semibold text-balance text-ink">
                 {recipe.title}
@@ -122,13 +141,12 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
               <p className="numerals mt-3 font-sans text-[0.8rem] text-ink-soft">
                 <span className="text-[1.3rem] font-semibold text-accent">
                   {formatKcal(recipe.nutrition.perServing.kcal)}
-                </span>{' '}
-                kcal per portion · {formatMinutes(totalMinutes(recipe))}
+                </span>{say(' kcal {0} · {1}', perOne(recipe), formatMinutes(totalMinutes(recipe)))}
                 {recipe.origin && (
                   <span className="text-ink-faint">
                     {' '}
                     · {recipe.origin.name}
-                    {recipe.origin.rating && `, ${formatAmount(recipe.origin.rating.value)} av 5`}
+                    {recipe.origin.rating && say(', {0} av 5', formatAmount(recipe.origin.rating.value))}
                   </span>
                 )}
               </p>
@@ -143,9 +161,9 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
           <div className="mt-6 grid gap-8 sm:grid-cols-[1fr_1.15fr]">
             <section>
               <h3 className="border-b border-rule pb-1.5 font-display text-lg font-semibold text-ink">
-                Ingredienser <span className="font-sans text-[0.85rem] text-ink-faint">· {PORTIONS} portion</span>
+                {say('Ingredienser ')}<span className="font-sans text-[0.85rem] text-ink-faint">· {formatMakes(count, recipe.makes ?? 'portioner')}</span>
               </h3>
-              <ul>
+              <ul data-rows>
                 {rows.map((i, index) => {
                   const entry = entryFor(i, pantry)
                   const quantity = scale === 1 ? i.quantity : roundForUnit(i.quantity * scale, i.unit)
@@ -155,23 +173,23 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
                       {heading && (
                         <p className="flex items-baseline justify-between gap-3 pt-4 pb-1 font-sans text-[0.8rem] font-semibold text-ochre">
                           {heading === MARINADE_SECTION && recipe.marinade
-                            ? `${heading}: ${recipe.marinade.name}`
+                            ? `${word(heading)}: ${recipe.marinade.name}`
                             : heading === SAUCE_SECTION && recipe.sauce
-                              ? `${heading}: ${recipe.sauce.name}`
-                              : heading}
+                              ? `${word(heading)}: ${recipe.sauce.name}`
+                              : word(heading)}
                           <span className="numerals font-normal tracking-normal text-ink-faint normal-case">
-                            {formatKcal(sectionKcal.get(heading) ?? 0)} kcal
+                            {say('{0} kcal', formatKcal(sectionKcal.get(heading) ?? 0))}
                           </span>
                         </p>
                       )}
                       <div className="flex items-center gap-2.5 border-b border-rule py-1">
-                        <Thumb image={entry ? ingredientImage(entry) : null} alt={i.name} className="w-6 shrink-0" />
+                        <Thumb image={goodsPicture(entry)} alt={i.name} className="w-6 shrink-0" />
                         <span className="numerals w-16 shrink-0 font-sans text-[0.8rem] text-ink-soft">
-                          {formatQuantity(quantity)} {i.unit}
+                          {amountText(quantity, i.unit)}
                         </span>
                         <span className="min-w-0 flex-1 font-sans text-[0.85rem] text-ink">
                           {i.name}
-                          {i.optional && <span className="ml-1.5 text-[0.8rem] text-ink-faint">valfritt</span>}
+                          {i.optional && <span className="ml-1.5 text-[0.8rem] text-ink-faint">{say('valfritt')}</span>}
                         </span>
                       </div>
                     </li>
@@ -181,16 +199,16 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
             </section>
 
             <section>
-              <h3 className="border-b border-rule pb-1.5 font-display text-lg font-semibold text-ink">Gör så här</h3>
+              <h3 className="border-b border-rule pb-1.5 font-display text-lg font-semibold text-ink">{say('Gör så här')}</h3>
               {hasMethods(recipe) && <MethodTabs method={method} onChange={setMethod} />}
               {recipe.marinade && <PartSteps title={PARTS.marinade.steps} part={recipe.marinade} />}
               <ol className="mt-3 space-y-3">
-                {stepsFor(recipe, method).map((step, index) => (
+                {plannedSteps(recipe, method, { pantry, shelves }).map(({ text }, index) => (
                   <li key={index} className="flex gap-3">
                     <span className="numerals shrink-0 font-sans text-[0.85rem] font-semibold text-accent">
                       {String(index + 1).padStart(2, '0')}
                     </span>
-                    <p className="font-sans text-[0.85rem] leading-relaxed text-ink">{step}</p>
+                    <p className="font-sans text-[0.85rem] leading-relaxed text-ink">{text}</p>
                   </li>
                 ))}
               </ol>
@@ -198,7 +216,7 @@ export function RecipePreview({ recipe, pantry, onChoose, onBack }: Props) {
               {recipe.notes && (
                 <div className="mt-5 rounded-[16px] bg-ochre-soft px-3 py-2">
                   <p className="font-sans text-[0.8rem] font-semibold text-ochre">
-                    Att tänka på
+                    {say('Att tänka på')}
                   </p>
                   <p className="mt-1 font-sans text-[0.8rem] leading-relaxed text-ink-soft">{recipe.notes}</p>
                 </div>

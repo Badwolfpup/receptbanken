@@ -19,12 +19,12 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import './net.ts'
+import { home } from './net.ts'
 import { DATA_DIR } from './paths.ts'
 import { NutrientsSchema, scaleToGrams, type FdcDataType, type Nutrients } from '../../src/schema.ts'
 import { tableDensity } from '../../src/units.ts'
 
-const SITE = 'https://www.citygross.se'
+const SITE = home('citygross', 'https://www.citygross.se')
 const API = `${SITE}/api/v1/Loop54`
 const CACHE_DIR = join(DATA_DIR, '.cache', 'citygross')
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (receptbank, local)', Accept: 'application/json' }

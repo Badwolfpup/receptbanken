@@ -11,7 +11,8 @@
  * judgement and this one has not been looked at.
  */
 
-import { overridesFor, resolveGrams, tableDensity } from './units.ts'
+import { sourceOf } from './servingBase.ts'
+import { overridesFor, resolveGrams, tableDensity, METRIC_VOLUME_TO_ML } from './units.ts'
 import { formatKcal } from './format.ts'
 import {
   SCHEMA_VERSION,
@@ -21,10 +22,10 @@ import {
   type Ingredient,
   type PantryIngredient,
 } from './schema.ts'
+import { say, shownNumber } from './language.ts'
 
-export const AUTO_NOTE = 'automatiskt från hyllan, ej kontrollerat'
+export const autoNote = (): string => say('automatiskt från hyllan, ej kontrollerat')
 
-const numeric = (code: string): number => Number(code.replace(/_[A-Z]+$/, ''))
 
 /**
  * Pieces and total weight read off the pack: "Polarråg 25-pack" + "800g" is
@@ -53,24 +54,24 @@ export function shelfIngredient(
   givenPieceGrams?: number,
 ): PantryIngredient {
   const spec = shelf.ingredient
-  if (!spec) throw new Error(`Hyllan "${shelf.name}" säger inte hur en produkt blir en ingrediens.`)
+  if (!spec) throw new Error(say('Hyllan "{0}" säger inte hur en produkt blir en ingrediens.', shelf.name))
   if (!product.name || !product.per100g) {
-    throw new Error(`${product.code} saknar näringsvärden — kör katalog.ts bygg ${shelf.id}.`)
+    throw new Error(say('{0} saknar näringsvärden — kör katalog.ts bygg {1}.', product.code, shelf.id))
   }
   const name = product.name
-  const description = [product.brand, product.name, product.size].filter(Boolean).join(' ')
+  const description = product.label ?? [product.name, product.size].filter(Boolean).join(' ')
 
   const units = [...spec.units]
   let density: number | null = null
   let densityNote = ''
-  if (units.some((u) => ['dl', 'msk', 'tsk', 'krm', 'ml', 'cl', 'l'].includes(u))) {
+  if (units.some((u) => u in METRIC_VOLUME_TO_ML)) {
     const found = tableDensity(name) ?? tableDensity(shelf.name)
     if (found) {
       density = found.density
-      densityNote = `Täthetstabellen ("${found.key}"), ${AUTO_NOTE}.`
+      densityNote = say('Täthetstabellen ("{0}"), {1}.', found.key, autoNote())
     } else if (spec.density) {
       density = spec.density
-      densityNote = `${spec.densityNote ?? 'Hyllans täthet.'} ${AUTO_NOTE}.`
+      densityNote = `${spec.densityNote ?? say('Hyllans täthet.')} ${autoNote()}.`
     }
   }
 
@@ -80,39 +81,39 @@ export function shelfIngredient(
     const pack = piecesInPack(name, product.size ?? '')
     if (givenPieceGrams) {
       pieceGrams = givenPieceGrams
-      pieceGramsNote = `${String(givenPieceGrams).replace('.', ',')} g per styck, angivet i appen när produkten valdes.`
+      pieceGramsNote = say('{0} g per styck, angivet i appen när produkten valdes.', shownNumber(givenPieceGrams))
     } else if (product.pieceGrams) {
       pieceGrams = product.pieceGrams
-      pieceGramsNote = product.pieceGramsNote ?? 'Hyllans styckvikt.'
+      pieceGramsNote = product.pieceGramsNote ?? say('Hyllans styckvikt.')
     } else if (pack) {
       pieceGrams = Math.round((pack.packGrams / pack.count) * 10) / 10
-      pieceGramsNote = `${pack.packGrams} g / ${pack.count} st ur förpackningen, ${AUTO_NOTE}.`
+      pieceGramsNote = say('{0} g / {1} st ur förpackningen, {2}.', pack.packGrams, pack.count, autoNote())
     } else if (product.portionGrams) {
       pieceGrams = product.portionGrams
-      pieceGramsNote = `Etikettens portion (${String(product.portionGrams).replace('.', ',')} g), ${AUTO_NOTE}.`
+      pieceGramsNote = say('Etikettens portion ({0} g), {1}.', shownNumber(product.portionGrams), autoNote())
     }
   }
 
   // A unit that cannot resolve is dropped rather than offered.
   const resolvable = units.filter((u) =>
-    u === 'st' ? pieceGrams !== null : ['dl', 'msk', 'tsk', 'krm', 'ml', 'cl', 'l'].includes(u) ? density !== null : true,
+    u === 'st' ? pieceGrams !== null : u in METRIC_VOLUME_TO_ML ? density !== null : true,
   )
 
   // Meat on the bone: counted by the weight as bought, so the label (per 100 g eaten) is scaled by the eaten share.
   const share = product.edibleShare
   const per100g = share ? scaleToGrams(product.per100g, share * 100) : product.per100g
   const shareNote = share
-    ? ` Räknas på vikten med ben: etiketten ${formatKcal(product.per100g.kcal)} kcal/100 g ätbart × ${Math.round(share * 100)} % ätbart = ${formatKcal(per100g.kcal)} kcal/100 g (${product.edibleShareNote ?? 'hyllans ätbara andel'}).`
+    ? say(' Räknas på vikten med ben: etiketten {0} kcal/100 g ätbart × {1} % ätbart = {2} kcal/100 g ({3}).', formatKcal(product.per100g.kcal), Math.round(share * 100), formatKcal(per100g.kcal), product.edibleShareNote ?? say('hyllans ätbara andel'))
     : ''
 
   return {
     schemaVersion: SCHEMA_VERSION,
     id: 'ny-produkt',
     name,
-    aliases: [],
+    aliases: [...(product.aliases ?? [])],
     category: spec.category,
-    fdcId: numeric(product.code),
-    fdcDataType: 'Willys',
+    ...(product.kind ? { kind: product.kind } : {}),
+    ...sourceOf(product.code),
     fdcDescription: description,
     per100g,
     portions: [],
@@ -123,9 +124,12 @@ export function shelfIngredient(
     density,
     densityNote,
     image: null,
-    notes: `Sparad från hyllan "${shelf.name}" ${today}.${shareNote}`,
+    notes: say('Sparad från hyllan "{0}" {1}.{2}', shelf.name, today, shareNote),
     ...(share ? { edibleShare: share } : {}),
     ...(product.titleName ? { titleName: product.titleName } : {}),
+    shelf: shelf.id,
+    ...(product.sizes ? { sizes: product.sizes } : {}),
+    ...(product.cookMinutes ? { cookMinutes: product.cookMinutes } : {}),
     resolvedAt: product.fetchedAt ?? today,
   }
 }
@@ -185,7 +189,7 @@ export function sideAtSameKcal(
     quantity,
     unit,
     grams: resolved.grams,
-    conversionNote: `bytt från ${written.name} (${formatKcal(kcal)} kcal); ${resolved.note}`,
+    conversionNote: say('bytt från {0} ({1} kcal); {2}', written.name, formatKcal(kcal), resolved.note),
     fdcId: entry.fdcId,
     fdcDataType: entry.fdcDataType,
     fdcDescription: entry.fdcDescription,
@@ -219,7 +223,7 @@ export function withProduct(row: Ingredient, entry: PantryIngredient): Ingredien
     ...(entry.blend ? { beefPercent: 50 } : {}),
     name: entry.name,
     grams: resolved.grams,
-    conversionNote: `${resolved.note}; bytt från ${row.name}`,
+    conversionNote: say('{0}; bytt från {1}', resolved.note, row.name),
     fdcId: entry.fdcId,
     fdcDataType: entry.fdcDataType,
     fdcDescription: entry.fdcDescription,

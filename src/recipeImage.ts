@@ -15,6 +15,8 @@
  * a kitchen, often next to a bright window.
  */
 
+import { say } from './language.ts'
+
 export type CardItem = {
   /** Amount ("2 msk") for an ingredient, or the step number. */
   lead: string
@@ -228,7 +230,7 @@ export function renderPages(spec: CardSpec): HTMLCanvasElement[] {
  */
 export const canvasToPng = (canvas: HTMLCanvasElement): Promise<Blob> =>
   new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('kunde inte skapa bilden'))), 'image/png'),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(say('kunde inte skapa bilden')))), 'image/png'),
   )
 
 export function copyCanvas(canvas: HTMLCanvasElement): Promise<void> {

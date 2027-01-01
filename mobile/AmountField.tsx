@@ -1,4 +1,6 @@
 import { MEASURES, typedNumber, type Measure } from './amount.ts'
+import { unitWord } from '../src/amounts.ts'
+import { say } from '../src/language.ts'
 
 type NumberProps = {
   value: string
@@ -35,10 +37,10 @@ export function NumberField({ value, onChange, onFocus, autoFocus, placeholder, 
   )
 }
 
-/** st, g, kg, dl, liter as buttons side by side. A tap leaves the number pad open. */
+/** st, g, kg, dl, liter (in English others) as buttons side by side. A tap leaves the number pad open. */
 export function MeasureButtons({ value, onChange }: { value: Measure; onChange: (measure: Measure) => void }) {
   return (
-    <div className="grid grid-cols-5 border border-ink" role="radiogroup" aria-label="Mått">
+    <div className="grid grid-cols-5 border border-ink" role="radiogroup" aria-label={say('Mått')}>
       {MEASURES.map((m) => (
         <button
           key={m}
@@ -49,7 +51,7 @@ export function MeasureButtons({ value, onChange }: { value: Measure; onChange: 
           onClick={() => onChange(m)}
           className={`py-3 font-sans text-[1rem] ${value === m ? 'bg-ink text-paper' : 'text-ink'} [&:not(:first-child)]:border-l [&:not(:first-child)]:border-ink`}
         >
-          {m}
+          {unitWord(m)}
         </button>
       ))}
     </div>

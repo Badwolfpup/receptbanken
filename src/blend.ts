@@ -1,5 +1,6 @@
 import { NUTRIENT_KEYS, scaleToGrams, type Ingredient, type Nutrients, type PantryIngredient } from './schema.ts'
 import { formatAmount } from './format.ts'
+import { say } from './language.ts'
 
 /**
  * Köttfärs as a blend (2026-11-01, the user): not one product but any share of nötfärs and
@@ -32,7 +33,7 @@ export function blendParts(
 }
 
 export const blendLabel = (beefPercent: number): string =>
-  beefPercent === 100 ? 'bara nöt' : beefPercent === 0 ? 'bara fläsk' : `${beefPercent} % nöt, ${100 - beefPercent} % fläsk`
+  beefPercent === 100 ? say('bara nöt') : beefPercent === 0 ? say('bara fläsk') : say('{0} % nöt, {1} % fläsk', beefPercent, 100 - beefPercent)
 
 /** A row of a blend entry at another share: the grams stay, the calories follow. */
 export function withBeefPercent(
@@ -47,7 +48,7 @@ export function withBeefPercent(
     per100g,
     computed: scaleToGrams(per100g, row.grams),
     fdcDescription:
-      `${blendLabel(beefPercent)}: ${parts.beef.fdcDescription} (${formatAmount(parts.beef.per100g.kcal)} kcal/100 g) ` +
-      `och ${parts.pork.fdcDescription} (${formatAmount(parts.pork.per100g.kcal)} kcal/100 g)`,
+      say('{0}: {1} ({2} kcal/100 g) ', blendLabel(beefPercent), parts.beef.fdcDescription, formatAmount(parts.beef.per100g.kcal)) +
+      say('och {0} ({1} kcal/100 g)', parts.pork.fdcDescription, formatAmount(parts.pork.per100g.kcal)),
   }
 }

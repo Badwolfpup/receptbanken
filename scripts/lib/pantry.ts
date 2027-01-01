@@ -13,17 +13,16 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { DATA_DIR, IMAGES_DIR } from './paths.ts'
+import { DATA_DIR, KATALOG_DIR } from './paths.ts'
+import { shelfFor } from '../../src/placing.ts'
 import { getFood as getUsdaFood } from './usda.ts'
 import { getFood as getSlvFood, SLV_DATA_TYPE } from './slv.ts'
-import { getProduct as getWillysProduct, downloadImage, productUrl, WILLYS_DATA_TYPE } from './willys.ts'
+import { getProduct as getWillysProduct, WILLYS_DATA_TYPE } from './willys.ts'
 import { getProduct as getCitygrossProduct, CITYGROSS_DATA_TYPE } from './citygross.ts'
-import { fetchPhotoFor } from './pexels.ts'
 import {
   PantryIngredientSchema,
   SCHEMA_VERSION,
   scaleToGrams,
-  sourceUrl,
   type PantryIngredient,
   type Portion,
 } from '../../src/schema.ts'
@@ -62,9 +61,21 @@ export function findBySource(dataType: PantryIngredient['fdcDataType'], id: numb
   return loadPantry().find((i) => i.fdcId === id && i.fdcDataType === dataType) ?? null
 }
 
+const shelfIds = () => (existsSync(KATALOG_DIR) ? readdirSync(KATALOG_DIR).map((f) => ({ id: f.replace(/\.json$/, '') })) : [])
+
+/** The picture of a new vara: its category's, when all there share one. Else none, since another's would be wrong. */
+function kindOnShelf(shelf: string | undefined, id: string): string | undefined {
+  if (!shelf) return undefined
+  const kinds = new Set(loadPantry().filter((p) => p.shelf === shelf && p.id !== id).map((p) => p.kind))
+  return kinds.size === 1 ? [...kinds][0] : undefined
+}
+
 export function savePantryEntry(entry: PantryIngredient): PantryIngredient {
   mkdirSync(PANTRY_DIR, { recursive: true })
-  const validated = PantryIngredientSchema.parse(entry)
+  // Each lies in a category of the one list (2026-12-30); vatten is never bought and lies in none.
+  const shelf = entry.shelf ?? (entry.id === 'vatten' ? undefined : shelfFor(entry, shelfIds()))
+  const kind = entry.kind ?? kindOnShelf(shelf, entry.id)
+  const validated = PantryIngredientSchema.parse({ ...entry, ...(shelf ? { shelf } : {}), ...(kind ? { kind } : {}) })
   writeAtomic(pantryPath(validated.id), `${JSON.stringify(validated, null, 2)}\n`)
   return validated
 }
@@ -90,8 +101,8 @@ export type ResolveOptions = {
   /** g/ml for volume units where the source has no portion table (Livsmedelsverket). Needs a note. */
   density?: number
   densityNote?: string
-  /** English — Pexels indexes English and Swedish queries return worse photography. */
-  photoQuery?: string
+  /** Its picture, `foto-<kategori>-<bild>`; the category's own when all there share one. */
+  kind?: string
   /** Re-pull from the source even if the entry already exists. */
   refresh?: boolean
 }
@@ -104,8 +115,6 @@ type SourceFood = {
   portions: Portion[]
   /** A conversion the source needed (Willys per-100-ml labels), appended to notes. */
   note?: string | null
-  /** The store's packshot, for a Willys product. */
-  imageUrl?: string | null
 }
 
 /** Fetch from whichever source the options name. */
@@ -126,7 +135,6 @@ async function fetchSource(options: ResolveOptions): Promise<SourceFood> {
       per100g: product.per100g,
       portions: [],
       note: product.basisNote,
-      imageUrl: product.imageUrl,
     }
   }
   if (options.willysId) {
@@ -142,7 +150,6 @@ async function fetchSource(options: ResolveOptions): Promise<SourceFood> {
       per100g: product.per100g,
       portions: [],
       note: product.basisNote,
-      imageUrl: product.imageUrl,
     }
   }
   if (options.slvId) {
@@ -194,6 +201,7 @@ export async function resolveIntoPantry(
       name: options.name,
       aliases: options.aliases ?? existing.aliases,
       category: options.category,
+      kind: options.kind ?? existing.kind,
       units: options.units ?? existing.units,
       defaultQuantity: options.defaultQuantity ?? existing.defaultQuantity,
       pieceGrams: options.pieceGrams ?? existing.pieceGrams,
@@ -205,7 +213,7 @@ export async function resolveIntoPantry(
     return { entry: updated, created: false }
   }
 
-  // An entry switched to its Willys product (migrate-to-willys.ts, the picker)
+  // An entry switched to its Willys product (the picker)
   // refreshes from that product, whatever source a seed or draft still names —
   // otherwise a --refresh would quietly move it back to the table record.
   if (existing?.fdcDataType === CITYGROSS_DATA_TYPE && !options.citygrossId) {
@@ -225,29 +233,13 @@ export async function resolveIntoPantry(
   const food = await fetchSource(options)
   const portions = food.portions
 
-  // Keep an image we already have; a refresh is about the numbers, not the photo.
-  // A branded product gets its own packshot — it is what the user looks for on the shelf.
-  let image = existing?.image ?? null
-  if (!image && food.dataType === WILLYS_DATA_TYPE && food.imageUrl) {
-    image = await savePackshot(food.imageUrl, options.id, options.name, food.fdcId)
-  }
-  if (!image && food.dataType === CITYGROSS_DATA_TYPE && food.imageUrl) {
-    image = await savePackshot(food.imageUrl, options.id, options.name, food.fdcId, citygrossUrl(food.fdcId))
-  }
-  if (!image && options.photoQuery) {
-    // Optional: without PEXELS_API_KEY the ingredient is saved without a photo.
-    image = await fetchPhotoFor(options.photoQuery, options.id, options.name, 0, {
-      subdir: INGREDIENT_IMAGE_SUBDIR,
-      size: 'medium',
-    }).catch(() => null)
-  }
-
   const entry = savePantryEntry({
     schemaVersion: SCHEMA_VERSION,
     id: options.id,
     name: options.name,
     aliases: options.aliases ?? existing?.aliases ?? [],
     category: options.category,
+    ...((options.kind ?? existing?.kind) ? { kind: options.kind ?? existing?.kind } : {}),
     fdcId: food.fdcId,
     fdcDataType: food.dataType,
     fdcDescription: food.description,
@@ -257,6 +249,9 @@ export async function resolveIntoPantry(
     ...(existing?.unitGrams ? { unitGrams: existing.unitGrams } : {}),
     ...(existing?.titleName ? { titleName: existing.titleName } : {}),
     ...(existing?.department ? { department: existing.department } : {}),
+    ...(existing?.shelf ? { shelf: existing.shelf } : {}),
+    ...(existing?.sizes ? { sizes: existing.sizes } : {}),
+    ...(existing?.cookMinutes ? { cookMinutes: existing.cookMinutes } : {}),
     portions,
     units: options.units ?? existing?.units ?? [],
     defaultQuantity: options.defaultQuantity ?? existing?.defaultQuantity ?? 100,
@@ -264,7 +259,7 @@ export async function resolveIntoPantry(
     pieceGramsNote: options.pieceGramsNote ?? existing?.pieceGramsNote ?? '',
     density: options.density ?? existing?.density ?? null,
     densityNote: options.densityNote ?? existing?.densityNote ?? '',
-    image,
+    image: existing?.image ?? null,
     notes: [
       options.notes ?? existing?.notes ?? '',
       food.note && !(options.notes ?? existing?.notes ?? '').includes(food.note) ? food.note : '',
@@ -276,39 +271,6 @@ export async function resolveIntoPantry(
 
   return { entry, created: existing === null }
 }
-
-/**
- * Download a Willys packshot into data/images/ingredienser/<id>.jpg.
- *
- * Copied rather than pointed at data/images/katalog/: the katalog folder is
- * gitignored and re-downloadable, while a saved ingredient's photo is part of
- * the record. Null if the image server refuses.
- */
-export async function savePackshot(
-  url: string,
-  id: string,
-  name: string,
-  willysId: number,
-  /** The product page, when the packshot is not Willys' (a Citygross product). */
-  pageUrl: string = productUrl(willysId),
-): Promise<PantryIngredient['image']> {
-  // t_1000 is refused by the image server; 500 px is plenty for a card.
-  const bytes = await downloadImage(url.replace(/t_\d+/, 't_500'))
-  if (!bytes) return null
-  const file = `${INGREDIENT_IMAGE_SUBDIR}/${id}.jpg`
-  mkdirSync(join(IMAGES_DIR, INGREDIENT_IMAGE_SUBDIR), { recursive: true })
-  writeFileSync(join(IMAGES_DIR, file), bytes)
-  return {
-    file,
-    source: 'willys',
-    alt: name,
-    photographer: null,
-    photographerUrl: null,
-    sourceUrl: pageUrl,
-  }
-}
-
-const citygrossUrl = (id: number) => sourceUrl(CITYGROSS_DATA_TYPE, id)
 
 /**
  * Swedish name to an ASCII slug: "Färsk ingefära" -> "farsk-ingefara".

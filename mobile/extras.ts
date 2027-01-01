@@ -1,47 +1,22 @@
+import { shownAmount } from '../src/amounts.ts'
 import type { PantryIngredient, ShoppingExtra } from '../src/schema.ts'
-import type { ShoppingLine } from '../src/shoppingList.ts'
-import { isFreeText, type ExtraItem } from '../src/sortiment.ts'
+import { formatBuy, type ShoppingLine } from '../src/shoppingList.ts'
+import type { Joined } from '../src/together.ts'
+import { sameExtra, type ExtraItem } from '../src/sortiment.ts'
 
 /**
  * Extra varor on the phone (2026-10-30, the user): things to buy that no recipe
- * asks for. They live on the PC (data/inkopslista.json) and are shared with the
- * web app: a change here is applied at once, queued and sent like a plan change.
+ * asks for. They are in the bank (data/inkopslista.json), like the week.
  */
 export type Extra = ShoppingExtra
 
 /** What can be added, remembered for the quick-add chips (most recent first). */
 export type RecentExtra = ExtraItem
 
-export type ExtraOp = { id: string } & ({ kind: 'put'; item: Extra } | { kind: 'delete'; itemId: string })
-
-const opItem = (op: ExtraOp) => (op.kind === 'put' ? op.item.id : op.itemId)
-
-/**
- * The queue with this change added; an older change to the same item is dropped — except
- * free text added and removed before the PC was reached: that is sent too, so the PC can
- * note it as a wanted vara (src/wanted.ts).
- */
-export const queueExtraOp = (ops: readonly ExtraOp[], op: ExtraOp): ExtraOp[] => [
-  ...ops.filter((o) => opItem(o) !== opItem(op) || (op.kind === 'delete' && o.kind === 'put' && isFreeText(o.item))),
-  op,
-]
-
-/** The list as the phone shows it: the PC's last known, with what is still queued on top. */
-export function applyExtraOps(items: readonly Extra[], ops: readonly ExtraOp[]): Extra[] {
-  const byId = new Map(items.map((x) => [x.id, x]))
-  for (const op of ops) {
-    if (op.kind === 'put') byId.set(op.item.id, op.item)
-    else byId.delete(op.itemId)
-  }
-  return [...byId.values()]
-}
-
 const RECENT_MAX = 12
 
-const sameItem = (a: RecentExtra, b: RecentExtra) => (a.pantryId ?? a.name.toLowerCase()) === (b.pantryId ?? b.name.toLowerCase())
-
 export const withRecent = (recent: readonly RecentExtra[], item: RecentExtra): RecentExtra[] =>
-  [item, ...recent.filter((r) => !sameItem(r, item))].slice(0, RECENT_MAX)
+  [item, ...recent.filter((r) => !sameExtra(r, item))].slice(0, RECENT_MAX)
 
 /** A line on the shopping list: a recipe's, or an extra with its amount as typed. */
 export type ShopLine = ShoppingLine & {
@@ -52,12 +27,33 @@ export type ShopLine = ShoppingLine & {
   extraAmount?: string
   shelf?: string
   aisle?: string
-  /** Picture under data/images/ when the line has no saved ingredient. */
-  image?: string
+  /** Its picture when it is no saved ingredient (src/pictures.ts). */
+  kind?: string
   /** A shelf product's Willys code: which stores sell it (mobile/stores.ts). */
   code?: string
   /** A vara from data/varor.json (tandkräm…): sold everywhere. */
   vara?: true
+  /** A recipe's line that is among the extra varor too: one row for both (src/together.ts). */
+  joined?: Joined
+}
+
+/** What a row says to buy, or undefined for an extra with no amount. */
+export const amountOf = (line: ShopLine): string | undefined => {
+  const amount = line.extra ? line.extraAmount : (line.joined?.amount ?? formatBuy(line))
+  return amount && shownAmount(amount)
+}
+
+/** Everything a row goes by in the basket: its own key, and those of the extra varor joined with it. */
+const basketKeys = (line: ShopLine): string[] => [line.key, ...(line.joined?.extras.map(extraKey) ?? [])]
+
+/** In the basket; also when only the extra vara was put there, before a recipe that it covers wanted it too. */
+export const inBasket = (line: ShopLine, basket: readonly string[]): boolean =>
+  basket.includes(line.key) || (line.joined?.enough === true && line.joined.extras.every((x) => basket.includes(extraKey(x))))
+
+export function toggleBasket(line: ShopLine, basket: readonly string[]): string[] {
+  const keys = basketKeys(line)
+  const rest = basket.filter((k) => !keys.includes(k))
+  return inBasket(line, basket) ? rest : [...rest, ...keys]
 }
 
 const nameRef = (name: string) => `n:${name.trim().toLowerCase()}`
@@ -80,15 +76,16 @@ export function extraLines(extras: readonly Extra[], pantry: readonly PantryIngr
       key: extraKey(extra),
       name: entry?.name ?? extra.name,
       amounts: [],
+      buy: null,
       category: entry?.category ?? extra.category ?? 'okategoriserad',
       atHome: false,
       from: [],
       extra: true,
       ...(extra.pantryId ? { pantryId: extra.pantryId } : {}),
       ...(extra.amount ? { extraAmount: extra.amount } : {}),
-      ...(extra.shelf ? { shelf: extra.shelf } : {}),
+      ...((entry?.shelf ?? extra.shelf) ? { shelf: entry?.shelf ?? extra.shelf } : {}),
       ...(extra.aisle ? { aisle: extra.aisle } : {}),
-      ...(extra.image ? { image: extra.image } : {}),
+      ...(extra.kind ? { kind: extra.kind } : {}),
       ...(extra.code ? { code: extra.code } : {}),
       ...(!extra.pantryId && !extra.shelf && extra.aisle ? { vara: true as const } : {}),
     }

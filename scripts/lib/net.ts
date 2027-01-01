@@ -20,3 +20,6 @@ import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net'
  * unreachable host — it does not make real failures slow to report.
  */
 setDefaultAutoSelectFamilyAttemptTimeout(5000)
+
+/** Where a service is: `address`, or a trial's stand-in for it (scripts/desktop-prov.ts), so that no trial bothers the real ones. */
+export const home = (name: string, address: string): string => (process.env.RECEPTBANKEN_PROVKALLOR ? `${process.env.RECEPTBANKEN_PROVKALLOR}/${name}` : address)

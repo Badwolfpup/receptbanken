@@ -1,0 +1,10 @@
+<!-- The logo: R with a wooden spoon for a leg (chosen by the user 2026-12-28). The phone's icon is the same drawing: scripts/logga.mjs makes it. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="#fbefc6"/>
+  <g transform="translate(4.05 4.5) scale(.9)">
+    <path d="M52 55L65 71" stroke="#b8792c" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="68.5" cy="75" rx="7.5" ry="11" transform="rotate(-39 68.5 75)" fill="#b8792c"/>
+    <ellipse cx="69" cy="75.5" rx="4.3" ry="7.3" transform="rotate(-39 69 75.5)" fill="#8f5a1b"/>
+    <path d="M40 79V31H53A12.5 12.5 0 0 1 53 56H40" fill="none" stroke="#2e5b47" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

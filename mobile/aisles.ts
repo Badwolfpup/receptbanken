@@ -1,17 +1,16 @@
 import type { Aisles } from '../src/schema.ts'
 import { lineRef, type ShopLine } from './extras.ts'
+import { locale, say } from '../src/language.ts'
 
 /**
  * The shop order (data/gangar.json, steg 4): which aisle a line is in. The phone's
  * own corrections ("Gång" on a row in the shop) win over the PC's file; then the
- * ingredient's exception, a vara's own aisle, the shelf's, and the category's.
+ * ingredient's exception, a vara's by its name, the shelf's, a vara's own (Willys'), and the category's.
  */
 
 export type Aisle = { id: string; name: string }
 
-const FALLBACK: Aisle[] = [{ id: 'resten', name: 'Resten' }]
-
-export const aisleList = (aisles: Aisles | null): Aisle[] => aisles?.aisles ?? FALLBACK
+export const aisleList = (aisles: Aisles | null): Aisle[] => aisles?.aisles ?? [{ id: 'resten', name: say('Resten') }]
 
 export function aisleOf(line: ShopLine, aisles: Aisles | null, own: Readonly<Record<string, string>>): string {
   const list = aisleList(aisles)
@@ -20,8 +19,9 @@ export function aisleOf(line: ShopLine, aisles: Aisles | null, own: Readonly<Rec
   return (
     known(own[ref]) ??
     known(aisles?.byIngredient[ref]) ??
-    known(line.aisle) ??
+    known(aisles?.byName[line.name.trim().toLowerCase()]) ??
     known(line.shelf ? aisles?.byShelf[line.shelf] : undefined) ??
+    known(line.aisle) ??
     known(aisles?.byCategory[line.category]) ??
     // Unplaced goes to Resten, not to whatever is last (Glassdisken is, in the user's Willys).
     known('resten') ??
@@ -40,7 +40,7 @@ export function byAisle(
       aisle,
       lines: lines
         .filter((l) => aisleOf(l, aisles, own) === aisle.id)
-        .sort((a, b) => a.name.localeCompare(b.name, 'sv')),
+        .sort((a, b) => a.name.localeCompare(b.name, locale())),
     }))
     .filter((group) => group.lines.length > 0)
 }

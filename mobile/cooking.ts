@@ -1,9 +1,13 @@
-import { hasMethods, stepsFor, type Method } from '../src/method.ts'
+import { amountText } from '../src/amounts.ts'
+import { kitchenOf } from '../src/kitchen.ts'
+import type { Language } from '../src/language.ts'
+import { hasMethods, type Method } from '../src/method.ts'
+import { clipsOf } from '../src/stepClips.ts'
+import { plannedMoments, plannedSteps, type PlannedStep } from '../src/stepPlan.ts'
 import type { CatalogShelf, PantryIngredient, Recipe } from '../src/schema.ts'
 import { totalMinutes } from '../src/schema.ts'
-import { formatQuantity } from '../src/format.ts'
 import { roundForUnit } from '../src/breakfast.ts'
-import { entryFor, goesLast, lastWithinSections } from '../src/pickerOptions.ts'
+import { SERVING_SECTION, entryFor, goesLast, lastWithinSections } from '../src/servingBase.ts'
 import { withSide } from '../src/serving.ts'
 import { MARINADE_SECTION, SAUCE_SECTION } from '../src/parts.ts'
 import { titleNameOf } from '../src/title.ts'
@@ -15,7 +19,65 @@ import { titleNameOf } from '../src/title.ts'
  * own time plus an hour has passed, so it is never left running for days.
  */
 
-export type CookTimer = { id: number; label: string; page: number; end: number }
+export type CookTimer = {
+  id: number
+  label: string
+  page: number
+  /** Milliseconds, for starting it over. */
+  length: number
+  end: number
+  /** Milliseconds left, only while it is paused. */
+  left?: number
+  vibrate: boolean
+  /** Android has it (KitchenTimers.java); gone from there, it is gone here too. */
+  onPhone?: boolean
+}
+
+/** A timer as Android answers it. */
+export type NativeTimer = { id: number; state: 'running' | 'paused' | 'ringing' | 'done'; end: number; left: number }
+export type TimerAction = 'pause' | 'resume' | 'restart' | 'stop'
+
+export const timerLeft = (t: CookTimer, now: number): number => t.left ?? t.end - now
+
+/** What a button does, shown at once; Android does the same (KitchenTimer.java) and its answer is merged in. */
+export function actOnTimer(timers: readonly CookTimer[], id: number, action: TimerAction, now = Date.now()): CookTimer[] {
+  if (action === 'stop') return timers.filter((t) => t.id !== id)
+  return timers.map((t) => {
+    if (t.id !== id) return t
+    const { left, ...rest } = t
+    if (action === 'pause') return left === undefined && t.end > now ? { ...t, left: t.end - now } : t
+    if (action === 'resume') return left === undefined ? t : { ...rest, end: now + left }
+    return { ...rest, end: now + t.length }
+  })
+}
+
+/** Android's timers are the truth: paused, started over or turned off from the notification. */
+export function mergeTimers(timers: readonly CookTimer[], native: readonly NativeTimer[]): CookTimer[] {
+  return timers.flatMap((t) => {
+    const n = native.find((x) => x.id === t.id)
+    // Not there: turned off — or not handed over yet, or notifications are not allowed.
+    if (!n) return t.onPhone ? [] : [t]
+    const { left: _, ...rest } = t
+    return [{ ...rest, end: n.end, onPhone: true, ...(n.state === 'paused' ? { left: n.left } : {}) }]
+  })
+}
+
+/** A notification id: a 32-bit int, unique enough for a handful of timers. */
+export const timerId = (): number => (Math.floor(Date.now() / 1000) % 1_000_000_000) + Math.floor(Math.random() * 1000)
+
+/**
+ * What Laga-läget asks of what it runs on: the phone (mobile/phoneKit.ts), where Android has the timers, or the
+ * computer (src/cook.ts), where the page keeps them itself.
+ */
+export type CookKit = {
+  keepScreenOn: (on: boolean) => unknown
+  /** `what` is the dish and the step. Returns what went wrong, in words, or null. */
+  startTimer: (timer: CookTimer, what: string, stillWanted: () => boolean) => Promise<string | null>
+  tellTimer: (id: number, action: TimerAction) => void
+  vibrates: boolean
+  /** On a computer: a window of its own over the page, the clip beside the text, and the arrow keys. */
+  wide: boolean
+}
 
 /** Saved on the phone (laga.json), so it survives the app being closed. */
 export type Cooking = {
@@ -71,6 +133,8 @@ export type CookRow = {
   keys: string[]
   /** In a swappable Marinad or Sås (recipe.marinade / recipe.sauce): only that part's steps name it. */
   swappable: boolean
+  /** The dish's main meat, whatever it is called. */
+  meat?: true
 }
 
 /** The ingredients for this many portions, in the recipe sheet's order, with what a step may call them. */
@@ -93,34 +157,48 @@ export function cookRows(recipe: Recipe, side: string | undefined, portions: num
     const title = titleNameOf(entry)
     return {
       name: row.name,
-      amount: `${formatQuantity(roundForUnit(row.quantity * scale, row.unit))} ${row.unit}`,
+      amount: amountText(roundForUnit(row.quantity * scale, row.unit), row.unit),
       section: row.section,
       keys: [
         ...new Set([
           ...words(row.name),
           ...(title ? words(title) : []),
           ...(row === meat ? ['kött'] : []),
+          ...(/^half-and-half/i.test(row.name) ? ['cream'] : []),
           // "Svampen" in a step is the champinjoner or kantareller.
           ...(/champinjon|kantarell|svamp/i.test(row.name) ? ['svamp'] : []),
         ]),
       ],
       swappable: swappable(row.section),
+      ...(row === meat ? { meat: true as const } : {}),
     }
   })
 }
 
-export type CookStep = { text: string; part: string | null; partName: string | null }
+export type CookStep = PlannedStep & { part: string | null; partName: string | null }
 
-/** The marinade's steps first and the sauce's last, as the recipe sheet shows them; the oven's or the air fryer's. */
-export function cookSteps(recipe: Recipe, method: Method = 'ugn'): CookStep[] {
-  const part = (section: string, copy: { name: string; steps: readonly string[] } | undefined) =>
+/**
+ * The marinade's steps first and the sauce's last, as the recipe sheet shows them; the oven's or the
+ * air fryer's. A recipe with small steps (`moments`) is cooked from those, each with its clip — they
+ * are the ordinary steps taken apart, so not for the air fryer's. `recipe` is the one shown, with
+ * what it is eaten with swapped (`withSide`), since the steps follow that.
+ */
+export function cookSteps(recipe: Recipe, method: Method, data: Data): CookStep[] {
+  const part = (section: string, copy: { name: string; steps: readonly string[] } | undefined): CookStep[] =>
     (copy?.steps ?? []).map((text) => ({ text, part: section, partName: copy!.name }))
+  const small = method === 'ugn' ? plannedMoments(recipe, data) : null
+  const whole = small ? [] : plannedSteps(recipe, method, data)
+  // The ordinary steps have what was chosen for them, or what can be read out of a fetched recipe's words.
+  const own: PlannedStep[] = small ?? clipsOf(recipe, whole, method).map(({ clips }, i) => ({ ...whole[i]!, clips }))
   return [
     ...part(MARINADE_SECTION, recipe.marinade ?? undefined),
-    ...stepsFor(recipe, method).map((text) => ({ text, part: null, partName: null })),
+    ...own.map((step) => ({ ...step, part: null, partName: null })),
     ...part(SAUCE_SECTION, recipe.sauce ?? undefined),
   ]
 }
+
+/** Those that are shown: all but the ones the user has said are to be passed over. */
+export const cookPages = (steps: readonly CookStep[]): CookStep[] => steps.filter((s) => !s.hidden)
 
 // ---------------------------------------------------------------------------
 // What a step needs: the ingredients its text names
@@ -143,6 +221,33 @@ const IRREGULAR: Record<string, string> = { morötter: 'morot' }
 
 /** Common step words that would otherwise match an ingredient's name by accident. */
 const STOP = new Set(['och', 'med', 'den', 'det', 'för', 'till', 'som', 'eller', 'tills', 'över', 'under', 'efter', 'innan'])
+
+/**
+ * In the other languages a row is named by its own words, and the kitchen's lists (src/sprak/kok/) say which of them only
+ * tell what it is like. Where words are written together, a word of the step may be the start or the end of the row's:
+ * "das Filet" is the Schweinefilet.
+ */
+function needsElsewhere(step: CookStep, rows: readonly CookRow[], language: Exclude<Language, 'sv'>): CookRow[] {
+  const { needs, compound } = kitchenOf(language)!
+  const text = step.text.replace(needs.water, ' ')
+  const named = new Set(words(text).map(needs.single))
+  if (needs.season.test(text)) for (const w of needs.seasoning) named.add(w)
+  const candidates = rows.filter((row) => (step.part ? row.swappable && row.section === step.part : !row.swappable))
+  const keys = new Map(candidates.map((row) => [row, [...new Set([...row.keys.map(needs.single), ...(row.meat ? needs.meat : [])])]]))
+  const same = (word: string, key: string) => word === key || (compound === true && word.length >= 4 && (key.endsWith(word) || (key.length >= 4 && word.endsWith(key))))
+  const hit = new Set<CookRow>()
+  for (const word of named) {
+    if (needs.describing.has(word)) continue
+    // What is called just that goes before what only ends in it.
+    const exact = candidates.filter((row) => keys.get(row)!.includes(word))
+    const having = exact.length > 0 ? exact : candidates.filter((row) => keys.get(row)!.some((k) => !needs.describing.has(k) && same(word, k)))
+    // "The sour cream" is the sour cream and not the double: the one most of whose words are there.
+    const score = (row: CookRow) => keys.get(row)!.filter((k) => named.has(k)).length
+    const best = Math.max(...having.map(score))
+    for (const row of having) if (score(row) === best) hit.add(row)
+  }
+  return candidates.filter((row) => hit.has(row))
+}
 
 function stems(word: string): string[] {
   const out = [VERBS[word] ?? word]
@@ -172,10 +277,10 @@ const namesExactly = (word: string, key: string): boolean =>
  * tail, or "rosta" would name Hamburgerost and "par" Svartpeppar.
  */
 const HEADS = new Set([
-  'färs', 'ost', 'bröd', 'lök', 'olja', 'grädde', 'mjölk', 'korv', 'kyckling', 'potatis', 'ris', 'pasta', 'sås',
+  'färs', 'ost', 'bröd', 'lök', 'olja', 'grädde', 'mjölk', 'korv', 'kyckling', 'potatis', 'ris', 'pasta', 'nudlar', 'sås',
   'dressing', 'krydda', 'peppar', 'salt', 'socker', 'smör', 'tomat', 'tomater', 'buljong', 'yoghurt', 'senap',
   'vinäger', 'sallad', 'gurka', 'bönor', 'ärter', 'filé', 'fläsk', 'lax', 'fisk', 'ägg', 'kål', 'paprika', 'chili',
-  'ben', 'klubbor', 'vingar', 'biff', 'skinka', 'bacon', 'nudlar', 'mjöl', 'flingor', 'gryn', 'kräm', 'fil', 'karré',
+  'ben', 'klubbor', 'vingar', 'biff', 'skinka', 'bacon', 'nudlar', 'mjöl', 'flingor', 'gryn', 'kräm', 'fil', 'karré', 'vin',
 ])
 
 /**
@@ -197,9 +302,12 @@ const namesTail = (word: string, key: string): boolean =>
  * pull in the potatoes' salt. A word that names a row exactly is not also read as the
  * tail of a compound, so "löken" is Gul lök and not vitlök too.
  */
-export function stepNeeds(step: CookStep, rows: readonly CookRow[]): CookRow[] {
-  const inStep = words(step.text).filter((w) => !STOP.has(w) && !cookingWater(w))
+export function stepNeeds(step: CookStep, rows: readonly CookRow[], language: Language = 'sv'): CookRow[] {
+  if (language !== 'sv') return needsElsewhere(step, rows, language)
   const candidates = rows.filter((row) => (step.part ? row.swappable && row.section === step.part : !row.swappable))
+  // Rosenvatten is an ingredient of its own.
+  const ownWater = (word: string) => candidates.some((row) => row.keys.some((key) => cookingWater(key) && namesExactly(word, key)))
+  const inStep = words(step.text).filter((w) => !STOP.has(w) && (!cookingWater(w) || ownWater(w)))
   const hit = new Set<CookRow>()
   for (const word of inStep) {
     const exact = candidates.filter((row) => row.keys.some((key) => namesExactly(word, key)))
@@ -209,43 +317,20 @@ export function stepNeeds(step: CookStep, rows: readonly CookRow[]): CookRow[] {
   return candidates.filter((row) => hit.has(row))
 }
 
-// ---------------------------------------------------------------------------
-// Timers: the times a step names
-// ---------------------------------------------------------------------------
-
-const NUMBER_WORDS: Record<string, number> = {
-  en: 1, ett: 1, två: 2, tre: 3, fyra: 4, fem: 5, sex: 6, sju: 7, åtta: 8, nio: 9, tio: 10,
-  femton: 15, tjugo: 20, trettio: 30, fyrtio: 40, femtio: 50,
-}
-
-const number = (s: string): number => NUMBER_WORDS[s.toLowerCase()] ?? Number(s.replace(',', '.'))
-
-const TIME = new RegExp(
-  `(?<![\\p{L}\\d])(\\d+(?:[,.]\\d+)?|${Object.keys(NUMBER_WORDS).join('|')})` +
-    `(?:\\s*[–-]\\s*(\\d+(?:[,.]\\d+)?))?\\s*(sekunder|sekund|sek|minuter|minut|min|timmar|timme|tim)(?!\\p{L})`,
-  'giu',
-)
-
-export type StepTimer = { minutes: number; label: string }
-
 /**
- * Every time a step names, once each: "3 minuter per sida" → 3 min, "25–30 minuter" →
- * 25 min (look then; the range is in the label), "en halvtimme", "1 timme".
+ * `stepNeeds` for every step. What the dish is eaten with is shown only where it is first named,
+ * which is where it is cooked: "Lägg upp pastan" needs no 80 g of pasta (2026-12-28, the user).
  */
-export function stepTimers(text: string): StepTimer[] {
-  const found: StepTimer[] = []
-  for (const m of text.matchAll(TIME)) {
-    const unit = m[3]!.toLowerCase()
-    const per = unit.startsWith('s') ? 1 / 60 : unit.startsWith('t') ? 60 : 1
-    const low = number(m[1]!)
-    const high = m[2] ? number(m[2]) : null
-    if (!Number.isFinite(low) || low <= 0) continue
-    const short = unit.startsWith('s') ? 'sek' : unit.startsWith('t') ? (low === 1 && !high ? 'timme' : 'tim') : 'min'
-    const shown = (n: number) => String(n).replace('.', ',')
-    found.push({ minutes: low * per, label: `${shown(low)}${high ? `–${shown(high)}` : ''} ${short}` })
-  }
-  if (/halvtimme/i.test(text)) found.push({ minutes: 30, label: '30 min' })
-  return found.filter((t, i) => found.findIndex((u) => u.minutes === t.minutes) === i)
+export function needsByStep(steps: readonly CookStep[], rows: readonly CookRow[], language: Language = 'sv'): CookRow[][] {
+  const cooked = new Set<CookRow>()
+  return steps.map((step) =>
+    (step.side ? rows.filter((row) => row.section === SERVING_SECTION && row.name === step.side) : stepNeeds(step, rows, language)).filter((row) => {
+      if (row.section !== SERVING_SECTION) return true
+      if (cooked.has(row)) return false
+      cooked.add(row)
+      return true
+    }),
+  )
 }
 
 /** "2:41", or "1:05:00" past an hour. */

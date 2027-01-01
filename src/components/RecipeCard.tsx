@@ -1,9 +1,12 @@
 import { imageUrl } from '../api.ts'
 import { recipeHref } from '../routing.ts'
-import { totalMinutes, type Recipe } from '../schema.ts'
-import { formatKcal, formatMinutes, formatServings } from '../format.ts'
+import { clipsOn } from '../clipsOn.ts'
+import { hasClips, totalMinutes, type Recipe } from '../schema.ts'
+import { formatKcal, formatMinutes } from '../format.ts'
 import { Stars } from './Stars.tsx'
+import { formatYield, isBaking, perOne } from '../baking.ts'
 import { BOWL_CLASS, bandText, bandVerdict } from '../bands.ts'
+import { say } from '../language.ts'
 
 type Props = {
   recipe: Recipe
@@ -38,12 +41,20 @@ export function RecipeCard({ recipe, index }: Props) {
           <div className="h-full" />
         )}
 
+        {clipsOn && hasClips(recipe) && (
+          <span
+            title={say('Har klipp i Laga-läget')}
+            className="absolute bottom-3 left-3 rounded-full bg-raised/90 px-2.5 py-1 font-sans text-[0.8rem] font-semibold text-accent"
+          >
+            {say('Klipp')}
+          </span>
+        )}
         {recipe.meta.verified && (
           <span
-            title="Siffrorna är kontrollerade"
+            title={say('Siffrorna är kontrollerade')}
             className="absolute top-3 right-3 rounded-full bg-raised/90 px-2.5 py-1 font-sans text-[0.8rem] font-semibold text-teal"
           >
-            Kontrollerad
+            {say('Kontrollerad')}
           </span>
         )}
       </div>
@@ -52,12 +63,14 @@ export function RecipeCard({ recipe, index }: Props) {
         <h3 className="wonk font-display text-[1.35rem] leading-[1.15] font-semibold text-balance text-ink transition-colors group-hover:text-accent">
           {recipe.title}
         </h3>
-        <span
-          title={bandText(kcal)}
-          className={`bowl numerals shrink-0 px-3 pt-0.5 pb-1.5 font-sans text-[1.05rem] font-bold ${BOWL_CLASS[verdict]}`}
-        >
-          {formatKcal(kcal)}
-        </span>
+        {!isBaking(recipe) && (
+          <span
+            title={bandText(kcal) || undefined}
+            className={`bowl numerals shrink-0 px-3 pt-0.5 pb-1.5 font-sans text-[1.05rem] font-bold ${BOWL_CLASS[verdict]}`}
+          >
+            {formatKcal(kcal)}
+          </span>
+        )}
       </div>
 
       <Stars rating={recipe.meta.rating} />
@@ -65,7 +78,7 @@ export function RecipeCard({ recipe, index }: Props) {
       <p className="line-clamp-2 font-sans text-[0.95rem] leading-relaxed text-ink-soft">{recipe.description}</p>
 
       <p className="font-sans text-[0.9rem] text-ink-faint">
-        {formatServings(recipe.servings)}, {formatMinutes(totalMinutes(recipe))}
+        {[formatYield(recipe), totalMinutes(recipe) > 0 && formatMinutes(totalMinutes(recipe)), isBaking(recipe) && say('{0} kcal {1}', formatKcal(kcal), perOne(recipe))].filter(Boolean).join(', ')}
       </p>
     </a>
   )

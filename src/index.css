@@ -103,8 +103,58 @@
 html {
   color-scheme: light dark;
   scroll-behavior: smooth;
-  /* Anchors land below the sticky nav, not under it. */
-  scroll-padding-top: var(--nav-h, 0px);
+}
+
+/* While an overlay is open nothing under it scrolls (src/scrollLock.ts). */
+html[data-locked] body,
+html[data-locked] [data-scroller] {
+  overflow: hidden;
+}
+
+/*
+ * The frame (components/Shell.tsx). In a browser the page scrolls and the menu stays put.
+ * The desktop program has a title bar of its own, under Windows' three buttons, and only the
+ * view scrolls. Its room contains layout, so an overlay (fixed inset-0) covers the room and
+ * not the title bar: what lies in a drag region cannot be clicked.
+ */
+.shell-view {
+  flex: 1;
+  min-width: 0;
+}
+@media (min-width: 40rem) {
+  .shell-room {
+    display: flex;
+  }
+  .shell-menu {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+}
+html[data-desktop] .shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+html[data-desktop] .title-bar {
+  height: env(titlebar-area-height, 42px);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+html[data-desktop] .shell-room {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  contain: layout;
+}
+html[data-desktop] .shell-menu {
+  position: static;
+  height: auto;
+}
+html[data-desktop] .shell-view {
+  overflow-y: auto;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -118,6 +168,16 @@ body {
 /* Titles: tight, as Bricolage is drawn to be set at display sizes. */
 .wonk {
   letter-spacing: -0.025em;
+}
+
+/* A list where nothing has a picture, as in a new bank, shows no empty squares in their place. */
+[data-rows]:not(:has(img.object-cover)) [data-thumb] {
+  display: none;
+}
+
+/* "Ändra receptet" says itself what the bar at the bottom would say. */
+body:has(.change-box) .ai-bar {
+  visibility: hidden;
 }
 
 /* The bowl: a calorie figure in a shape flat on top and round below, like a Margrethe bowl. */
@@ -146,7 +206,26 @@ body {
   animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* The program is at work (src/components/Working.tsx). As big and as coloured as the words beside it. */
+.turning {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  border: 0.17em solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .turning {
+    animation-duration: 3s;
+  }
   .rise {
     animation: none;
   }
@@ -218,8 +297,16 @@ label:has(> input[type="checkbox"]) {
 
 /*
  * Margrethe is round: every button and field gets soft corners unless a component
- * says otherwise. :where() keeps this at zero specificity, so any rounded-* class wins.
+ * says otherwise, with `rounded-…!`: this stands outside Tailwind's layers, so a plain rounded-* loses to it.
  */
 :where(button, select, textarea, input:not([type="range"], [type="checkbox"], [type="radio"])) {
   border-radius: 12px;
+}
+
+/* Laga-läget's steps are slid between; the bar under them would only say so twice. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

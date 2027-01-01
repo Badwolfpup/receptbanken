@@ -9,13 +9,13 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import './net.ts'
+import { home } from './net.ts'
 import { requireEnv } from './env.ts'
 import { DATA_DIR } from './paths.ts'
 import { NutrientsSchema, type Nutrients } from '../../src/schema.ts'
 import type { FdcDataType } from '../../src/schema.ts'
 
-const API = 'https://api.nal.usda.gov/fdc/v1'
+const API = home('usda', 'https://api.nal.usda.gov/fdc/v1')
 const CACHE_DIR = join(DATA_DIR, '.cache', 'usda')
 
 /**
